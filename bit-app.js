@@ -1,0 +1,582 @@
+"use strict";
+
+const $=id=>document.getElementById(id);
+const dialog=$("modal"),canvas=$("arena"),field=$("field");
+const reduced=matchMedia("(prefers-reduced-motion: reduce)");
+const PROFILE_KEY="bit-reboot-survivors-profile-1";
+const blankProfile=()=>({credits:90,best:0,clears:0,runs:0,sound:false,difficulty:"standard",build:structuredClone(STARTER),
+  owned:{board:{"スマホ用":1},cpu:{"inter 8008":1},ram:{D0:1},drive:{"CD-ROM":1},pcie:{}}});
+function loadProfile(){
+  const profile=blankProfile();
+  try{
+    const raw=JSON.parse(localStorage.getItem(PROFILE_KEY));
+    if(!raw) return profile;
+    if(typeof raw.credits==="number" && raw.credits>=0 && Number.isSafeInteger(raw.credits*2)){
+      profile.credits=Math.floor(raw.credits);
+    }
+    for(const name of ["best","clears","runs"]){
+      if(Number.isSafeInteger(raw[name]) && raw[name]>=0) profile[name]=raw[name];
+    }
+    try { profile.checkpoint=restoreRun(raw.checkpoint)?raw.checkpoint:null; } catch {}
+    profile.sound=raw.sound===true;
+    profile.difficulty=raw.difficulty==="guided"?"guided":"standard";
+    for(const [category,index] of Object.entries(PART_INDEX)){
+      for(const id of index.keys()){
+        const count=raw.owned?.[category]?.[id];
+        if(Number.isSafeInteger(count) && count>0) profile.owned[category][id]=count;
+      }
+    }
+    if(Array.isArray(raw.build?.os)) profile.build.os=raw.build.os.slice(0,6);
+    if(profile.owned.board[raw.build?.board]) profile.build.board=raw.build.board;
+    const {board}=calculateBuild(profile.build);
+    for(const key of HARDWARE_KEYS){
+      if(!Array.isArray(raw.build?.[key])) continue;
+      const used={};
+      profile.build[key]=raw.build[key].slice(0,board.limits[key]).map(id=>{
+        if(!PART_INDEX[key].has(id) || (used[id]||0)>=(profile.owned[key][id]||0)) return null;
+        used[id]=(used[id]||0)+1;return id;
+      });
+    }
+  }catch{}
+  return profile;
+}
+let profile=loadProfile(),run=null,screen="home",category="cpu",paused=false,modalKind="";
+let lastFrame=performance.now(),accumulator=0,lastHud=0,inputPointer=null,lastCheckpoint=0;
+let audio=null,mutedStorage=false;
+const pressed=new Set();
+const touch={x:0,y:0};
+const shortNumber=new Intl.NumberFormat("ja-JP");
+const num=value=>shortNumber.format(value);
+const clock=time=>{
+  const seconds=Math.max(0,Math.floor(time+.0001));
+  return String(Math.floor(seconds/60)).padStart(2,"0")+":"+String(seconds%60).padStart(2,"0");
+};
+function node(tag,content,css){
+  const el=document.createElement(tag);
+  if(content!==undefined) el.textContent=content;
+  if(css) el.className=css;
+  return el;
+}
+function button(text,action,css="secondary"){
+  const el=node("button",text,css);el.type="button";el.addEventListener("click",action);return el;
+}
+function saveProfile(){
+  try{
+    localStorage.setItem(PROFILE_KEY,JSON.stringify(profile));
+    mutedStorage=false;
+  }catch{
+    if(!mutedStorage) $("announcement").textContent="ブラウザに記録を保存できません";
+    mutedStorage=true;
+  }
+}
+function saveRun(){
+  if(!run || !["play","level","box"].includes(run.state)) return;
+  profile.checkpoint=snapshotRun(run);
+  saveProfile();
+  lastCheckpoint=run.time;
+}
+function chirp(freq,seconds=.1,type="triangle",gain=.042){
+  if(!profile.sound || !window.AudioContext) return;
+  try{
+    audio ||= new AudioContext();
+    if(audio.state==="suspended") audio.resume().catch(()=>{});
+    const osc=audio.createOscillator(),volume=audio.createGain(),now=audio.currentTime;
+    osc.type=type;osc.frequency.setValueAtTime(freq,now);osc.frequency.exponentialRampToValueAtTime(freq*.74,now+seconds);
+    volume.gain.setValueAtTime(gain,now);volume.gain.exponentialRampToValueAtTime(.0001,now+seconds);
+    osc.connect(volume).connect(audio.destination);osc.start(now);osc.stop(now+seconds);
+  }catch{}
+}
+function renderSound(){
+  $("sound").setAttribute("aria-pressed",String(profile.sound));
+  $("sound").setAttribute("aria-label",profile.sound?"効果音をオフ":"効果音をオン");
+}
+function showScreen(target){
+  screen=target;
+  for(const id of ["home","workshop","collection","battle"]) $(id).hidden=id!==target;
+  $("pause").hidden=target!=="battle";
+  $("brand").disabled=target==="battle";
+  if(target==="home") renderHome();
+  if(target==="workshop") renderWorkshop();
+  if(target==="battle") resizeArena();
+}
+function renderHome(){
+  const {stats,valid,board}=calculateBuild(profile.build);
+  const os=profile.checkpoint?.basic?.id || bootOS(profile.build);
+  $("basic-info").textContent=os?os+"  /  "+SYSTEMS[os].name+"　"+SYSTEMS[os].desc:"起動ドライブを装備してください";
+  const values=[[CATEGORIES.board,board.id],["CPU",profile.build.cpu.filter(Boolean).join(" / ")||"—"],["アイテム枠",String(stats.slots)],["モード",stats.endless?"エンドレス":"15分"]];
+  $("loadout-summary").replaceChildren(...values.map(([label,value])=>{
+    const el=node("span");el.append(node("small",label),node("b",value));return el;
+  }));
+  $("build-error").hidden=valid;
+  $("build-error").textContent="ステータスが0の項目があります。ハードウェアを確認してください。";
+  $("launch").disabled=!valid && !profile.checkpoint;
+  $("difficulty").disabled=Boolean(profile.checkpoint);
+  $("launch").firstElementChild.textContent=profile.checkpoint?"ダイブ再開":stats.endless?"エンドレス開始":"ダイブ開始";
+  $("best").textContent=clock(profile.best);$("clears").textContent=num(profile.clears);$("balance").textContent=num(profile.credits);
+}
+function setPart(type,index,id){
+  const build=profile.build;
+  if(type==="board"){
+    build.board=id;
+    const {board}=calculateBuild(build);
+    for(const key of HARDWARE_KEYS) build[key].length=Math.min(build[key].length,board.limits[key]);
+  }else{
+    build[type][index]=id||null;
+  }
+  saveProfile();renderWorkshop();
+  $(`fit-${type}-${index}`)?.focus({preventScroll:true});
+}
+function renderWorkshop(){
+  const {stats,board,valid}=calculateBuild(profile.build),use=buildUsage(profile.build);
+  $("shop-balance").textContent=num(profile.credits);
+  const groups=[];
+  for(const type of Object.keys(CATEGORIES)){
+    const count=type==="board"?1:board.limits[type];
+    const group=node("div",undefined,"fit-group");
+    group.append(node("label",CATEGORIES[type]+" · "+count));
+    for(let i=0;i<count;i++){
+      const fitted=type==="board"?board.id:profile.build[type][i];
+      const select=node("select");
+      select.id=`fit-${type}-${i}`;
+      select.setAttribute("aria-label",CATEGORIES[type]+" "+(i+1));
+      if(type!=="board") select.add(new Option("— 空きスロット —",""));
+      for(const item of PARTS[type]){
+        const used=use[type][item.id]||0,owned=profile.owned[type][item.id]||0;
+        if(!owned) continue;
+        const option=new Option(item.id,item.id);
+        option.disabled=used>=owned && item.id!==fitted;
+        select.add(option);
+      }
+      select.value=fitted||"";
+      select.addEventListener("change",()=>setPart(type,i,select.value));
+      group.append(select);
+      if(type==="drive" && fitted){
+        const chooser=node("select");
+        const boot=i===profile.build.drive.findIndex(Boolean);
+        const label=node("label",boot?"起動OS ・ 基本武器":"保存OS");
+        chooser.id="os-"+i;
+        label.htmlFor=chooser.id;
+        const compatible=systemsFor(fitted);
+        for(const os of compatible) chooser.add(new Option(os+" ／ "+SYSTEMS[os].name,os));
+        const chosen=profile.build.os[i];
+        chooser.value=compatible.includes(chosen)?chosen:compatible[0];
+        const detail=node("small",SYSTEMS[chooser.value].desc,"basic-info");
+        chooser.onchange=()=>{
+          profile.build.os[i]=chooser.value;
+          detail.textContent=SYSTEMS[chooser.value].desc;
+          saveProfile();
+        };
+        group.append(label,chooser,detail);
+      }
+    }
+    groups.push(group);
+  }
+  $("fittings").replaceChildren(...groups);
+  const invalid=STAT_KEYS.filter(key=>stats[key]<=0);
+  $("build-status").classList.toggle("invalid",!valid);
+  $("build-status").textContent=valid?`起動可能 · アイテム枠 ${stats.slots} · ${stats.endless?"エンドレス":"15分"}`:
+    "起動不可 · "+invalid.map(key=>STAT_NAMES[key]).join("、")+" が0";
+  $("build-stats").replaceChildren(...STAT_KEYS.map(key=>{
+    const el=node("div");
+    const value=["freq","critDamage"].includes(key)?stats[key].toFixed(2)+"×":["crit","block"].includes(key)?stats[key].toFixed(1)+"%":stats[key].toFixed(key==="hp"?0:1);
+    el.append(node("small",STAT_NAMES[key]),node("b",value));return el;
+  }));
+  renderShop();
+}
+function renderShop(){
+  const tabs=Object.entries(CATEGORIES).map(([id,label])=>{
+    const item=button(label,()=>{category=id;renderShop();$(`cat-${id}`)?.focus();});
+    item.id=`cat-${id}`;
+    item.setAttribute("aria-pressed",String(category===id));return item;
+  });
+  $("tabs").replaceChildren(...tabs);
+  const cards=PARTS[category].map((item,index)=>{
+    const row=node("div",undefined,"part");
+    const title=node("div"),owned=profile.owned[category][item.id]||0;
+    title.append(node("b",item.id),node("small",describePart(item)),node("small","所持 "+owned));
+    const buy=button(owned && category==="board"?"所持済":num(item.cost)+" CR",()=>{
+      if(profile.credits<item.cost || (category==="board" && owned)) return;
+      profile.credits-=item.cost;
+      profile.owned[category][item.id]=owned+1;
+      saveProfile();renderWorkshop();
+      document.getElementById("buy-"+index)?.focus({preventScroll:true});
+      $("announcement").textContent=item.id+" を購入";
+      chirp(510);
+    });
+    buy.id="buy-"+index;
+    buy.disabled=profile.credits<item.cost || Boolean(owned && category==="board");
+    buy.setAttribute("aria-label",item.id+" を "+item.cost+" CRで購入");
+    row.append(title,buy);return row;
+  });
+  $("parts").replaceChildren(...cards);
+}
+function clearInput(){
+  pressed.clear();inputPointer=null;touch.x=0;touch.y=0;
+  $("stick").classList.remove("active");
+}
+function modal(title,kicker,kind){
+  clearInput();
+  modalKind=kind;
+  const content=$("modal-content");
+  content.replaceChildren(node("div",kicker,"kicker"),node("h2",title,"modal-title"));
+  if(!dialog.open) dialog.showModal();
+  return content;
+}
+function copy(content,text){
+  content.append(node("p",text,"modal-copy"));
+}
+function controls(content,...actions){
+  const row=node("div",undefined,"modal-actions");
+  row.append(...actions.map(([name,action,kind])=>button(name,action,kind)));
+  content.append(row);
+  row.firstElementChild?.focus({preventScroll:true});
+}
+function closeDialog(){
+  if(dialog.open) dialog.close();
+  modalKind="";
+  accumulator=0;
+  lastFrame=performance.now();
+}
+function showGuide(){
+  if(run && screen==="battle") paused=true;
+  const content=modal("遊び方","QUICK START","guide");
+  copy(content,"15分間生き残るとクリア。クリック・タップで狙った方向に基本武器を発動。Spaceや下の攻撃ボタンでは近くの敵を自動照準します。追加装備は自動で作動します。敵が落とす経験値に近づいて回収し、レベルアップごとに装備や能力を選びます。中断したダイブはホームから再開できます。");
+  const list=node("div",undefined,"guide-list");
+  const entries=[
+    ["操作",["PC：WASD / 矢印キーで移動。PCIeスキルは数字キー 1–6、一時停止は Esc。", "スマホ：フィールドをドラッグして移動。PCIeスキルは画面下のボタン。縦横どちらでもプレイできます。"]],
+    ["ビルドとパラメータ",["攻撃力に武器の倍率が掛かります。攻撃頻度倍率・クリティカル倍率・防御力はハードウェアで固定されます。", "クリティカル率100%超過分は1%につき倍率 +0.01。防御率100%超過分は1%につき防御力 +0.1。", "HPはヘルスポイント。ホームページではありません。防御に成功すると防御力分のダメージを軽減します。"]],
+    ["ハードウェアと難易度",["クレジットで買ったパーツは敗北しても残ります。アイテム枠はメモリから決まり、電源ポートを付けるとエンドレスになります。", "スタンダードでは3:00、6:30、10:00、13:00にボスが出現。アシストは被ダメージと出現密度を抑え、ボスへの与ダメージを上げます。", "敵の強さはスポーン時に固定され、試合開始時は ×1.00 です。"]],
+    ["クレジット",["16体撃破ごとに1 CR、28秒生存ごとに1 CR。ボス撃破で10 CR、クリアで115 CR。拾った通貨とマイニング分も終了時に精算します。"]],
+  ];
+  for(const [summary,lines] of entries){
+    const details=node("details");details.append(node("summary",summary),...lines.map(line=>node("p",line)));list.append(details);
+  }
+  content.append(list);
+  controls(content,["閉じる",()=>{closeDialog();paused=false;},"primary"]);
+}
+function startRun(){
+  const restored=restoreRun(profile.checkpoint);
+  if(!restored && !calculateBuild(profile.build).valid) return;
+  closeDialog();paused=false;clearInput();
+  run=restored || createRun(profile.build,{guided:profile.difficulty==="guided"});
+  if(!restored) profile.runs++;
+  saveRun();
+  showScreen("battle");renderInventory();renderHud();
+  chirp(490,.16);
+  if(run.state!=="play") showReward();
+  else if(!restored) notice(run,SYSTEMS[run.basic.id].name,"クリック・タップで攻撃");
+}
+function showReward(){
+  const box=run.state==="box";
+  const content=modal(box?"上位ボックス":"アップグレード",box?"RARE LOOT":"LEVEL "+run.level,"reward");
+  copy(content,box?"武器は2段階、パラメータは通常の2倍強化されます。":
+    `アイテム枠 ${run.weapons.length} / ${run.stats.slots} ・ 候補からひとつ選択`);
+  const row=node("div",undefined,"reward-grid");
+  run.options.forEach((opt,index)=>{
+    const el=button("",()=>chooseReward(index),"reward");
+    el.style.setProperty("--accent",opt.color);
+    const equipped=opt.basic?run.basic:run.weapons.find(w=>w.id===opt.id);
+    const level=equipped?Math.min(6,equipped.level+(box?2:1)):0;
+    const tag=opt.basic?"基本武器":opt.upgrade?"更新":opt.weapon?"自動":"能力";
+    el.append(node("strong",opt.icon),node("b",opt.name+(level?" → Lv."+level:"")),node("small",tag+" ・ "+opt.desc));
+    row.append(el);
+  });
+  content.append(row);
+  row.firstElementChild?.focus({preventScroll:true});
+}
+function chooseReward(index){
+  if(!run || !selectReward(run,index)) return;
+  chirp(645,.13);saveRun();renderInventory();renderHud();
+  if(run.state==="play") closeDialog();
+  else showReward();
+}
+function pauseRun(){
+  if(!run || run.state!=="play" || screen!=="battle") return;
+  paused=true;saveRun();
+  const content=modal("一時停止","GAME PAUSED","pause");
+  controls(content,["再開",()=>{paused=false;closeDialog();},"primary"],["ダイブを終了",confirmEnd]);
+}
+function confirmEnd(){
+  const content=modal("ダイブを終了しますか？","DISCONNECT","confirm");
+  copy(content,"現在までに獲得したクレジットを精算します。");
+  controls(content,["続行",pauseRun,"primary"],["終了して精算",()=>{
+    run.state="abandoned";finishRun();
+  }]);
+}
+function finishRun(){
+  if(!run || run.settled) return;
+  run.settled=true;
+  const won=run.state==="win",reward=settle(run);
+  profile.credits+=reward;
+  profile.best=Math.max(profile.best,Math.floor(run.time+.01));
+  if(won) profile.clears++;
+  profile.checkpoint=null;
+  saveProfile();renderHud();
+  const content=modal(won?"システム再起動完了":run.state==="abandoned"?"ダイブ終了":"接続が途切れました",won?"SYSTEM REBOOTED":"RUN SUMMARY","result");
+  const grid=node("div",undefined,"result-grid");
+  for(const [label,value] of [["生存時間",clock(run.time)],["撃破",num(run.kills)],["レベル",run.level],["獲得 CR","+"+num(reward)]]){
+    const cell=node("div");cell.append(node("small",label),node("b",value));grid.append(cell);
+  }
+  content.append(grid);
+  controls(content,["再ダイブ",startRun,"primary"],["ホーム",()=>{closeDialog();clearInput();run=null;paused=false;showScreen("home");}]);
+  chirp(won?820:142,.27);
+}
+function useAbility(index){
+  if(!run || paused || dialog.open || !useSkill(run,index)) return;
+  renderHud();
+}
+function showItem(w){
+  if(dialog.open || run.state!=="play") return;
+  paused=true;
+  const item=WEAPONS[w.id];
+  const content=modal(item.name+" Lv."+w.level,"AUTO ITEM","pause");
+  copy(content,item.desc);
+  controls(content,["再開",()=>{paused=false;closeDialog();},"primary"]);
+}
+function renderInventory(){
+  const items=run.weapons.map(w=>{
+    const item=button(WEAPONS[w.id].icon+" "+w.level,()=>showItem(w),"item");
+    item.title=WEAPONS[w.id].name+" Lv."+w.level;
+    item.style.color=WEAPONS[w.id].color;return item;
+  });
+  const remaining=Math.max(0,run.stats.slots-items.length);
+  if(remaining){
+    const empty=node("span","□ "+remaining,"item empty");empty.title="空きアイテム枠";items.push(empty);
+  }
+  if(!items.length) items.push(node("span","アイテム枠 0","item empty"));
+  $("inventory").replaceChildren(...items);
+  if($("skill-bar").children.length!==run.skills.length || [...$("skill-bar").children].some((el,i)=>el.dataset.id!==run.skills[i].id)){
+    $("skill-bar").replaceChildren(...run.skills.map((skill,index)=>{
+      const ability=button("",()=>useAbility(index),"ability");ability.dataset.id=skill.id;
+      ability.title=SKILLS[skill.kind].name+" · "+SKILLS[skill.kind].desc;
+      ability.setAttribute("aria-label",ability.title+" · "+(index+1));return ability;
+    }));
+  }
+}
+function renderHud(){
+  const {stats,hero}=run;
+  $("hp-bar").classList.toggle("danger",hero.hp/stats.hp<.28);
+  const basic=run.basic,base=SYSTEMS[basic.id];
+  const action=$("basic");
+  action.textContent=base.icon+" "+base.name+" Lv."+basic.level+" "+(basic.left>0?basic.left.toFixed(1)+"s":"攻撃");
+  action.title=basic.id+" ・ "+basicDetail(basic.id,basic.level);
+  action.style.setProperty("--ready",100*(1-basic.left*stats.freq/base.period)+"%");
+  action.setAttribute("aria-disabled",String(basic.left>0));
+  $("run-mode").textContent=run.endless?"ENDLESS":"SURVIVAL";
+  $("time").textContent=clock(run.time);
+  $("hp-bar").value=clamp(hero.hp/stats.hp,0,1);
+  $("hp-text").textContent=Math.ceil(hero.hp)+"/"+stats.hp;
+  $("lv").textContent="LV "+run.level;
+  const limit=levelCost(run.level);
+  $("xp-bar").value=run.xp/limit;
+  $("xp-text").textContent=run.xp+"/"+limit;
+  $("kills").textContent="✕ "+run.kills;
+  $("coins").textContent="◈ "+num(run.coins);
+  $("spawn-scale").textContent="×"+multiplier(run.time).toFixed(2);
+  const boss=run.enemies.find(e=>ENEMIES[e.type].boss);
+  $("boss-hud").hidden=!boss;
+  if(boss){
+    $("boss-name").textContent=ENEMIES[boss.type].name;
+    $("boss-hp").value=boss.hp/boss.maxHp;
+  }
+  const message=run.noticeLeft>0 && run.notice;
+  $("notice").hidden=!message;
+  if(message){
+    $("notice").firstElementChild.textContent=message.title;
+    $("notice").lastElementChild.textContent=message.sub;
+  }
+  [...$("skill-bar").children].forEach((el,i)=>{
+    const skill=run.skills[i];
+    if(!skill) return;
+    el.textContent=(i+1)+" "+SKILLS[skill.kind].icon+(skill.left>0?" "+Math.ceil(skill.left)+"s":"");
+    el.disabled=skill.left>0;
+  });
+}
+function resizeArena(){
+  if(screen!=="battle" || !run) return;
+  const {width,height}=field.getBoundingClientRect();
+  if(width<1 || height<1) return;
+  const scale=Math.max(1.25,height/370,width/710);
+  canvas.width=Math.round(width/scale);canvas.height=Math.round(height/scale);
+  run.viewW=canvas.width;run.viewH=canvas.height;
+  paintBattle(canvas,run,reduced.matches);
+}
+const movement=()=>{
+  const has=(key,alt)=>Number(pressed.has(key)||pressed.has(alt));
+  const x=has("KeyD","ArrowRight")-has("KeyA","ArrowLeft")+touch.x;
+  const y=has("KeyS","ArrowDown")-has("KeyW","ArrowUp")+touch.y;
+  return {x,y};
+};
+function animate(now){
+  const elapsed=(now-lastFrame)/1000;
+  lastFrame=now;
+  if(screen==="home" && now-lastHud>55){
+    paintCover($("cover"),reduced.matches?0:now/1000);lastHud=now;
+  }
+  if(run && screen==="battle"){
+    if(!paused && !dialog.open && !document.hidden && run.state==="play"){
+      accumulator+=Math.min(.10,elapsed);
+      while(accumulator>=1/60 && run.state==="play"){
+        stepRun(run,1/60,movement());
+        accumulator-=1/60;
+      }
+      for(const event of run.events){
+        if(event==="hurt") chirp(150,.12,"square",.025);
+        if(event==="boss" || event==="rare") chirp(420,.19,"triangle");
+        if(event==="boss-down" || event==="skill") chirp(660,.19);
+      }
+      run.events.length=0;
+      if(run.state==="level" || run.state==="box"){
+        saveRun();renderHud();showReward();
+      }else if(run.state==="dead" || run.state==="win") finishRun();
+      else if(run.time-lastCheckpoint>=8) saveRun();
+    }
+    paintBattle(canvas,run,reduced.matches);
+    if(now-lastHud>90){renderHud();lastHud=now;}
+  }
+  requestAnimationFrame(animate);
+}
+$("launch").onclick=startRun;
+function catalogFilters(container,labels,onSelect){
+  const buttons=labels.map(label=>{
+    const tab=button(label,()=>{
+      for(const other of container.children) other.setAttribute("aria-pressed",String(other===tab));
+      onSelect(label);
+    });
+    return tab;
+  });
+  container.replaceChildren(...buttons);
+  buttons[0].click();
+}
+function catalogCard(id){
+  const basic=SYSTEMS[id],enemy=ENEMIES[id];
+  const item=basic || enemy || WEAPONS[id];
+  const card=node("article");
+  card.style.setProperty("--accent",item.color);
+  const title=node("h3",item.name);
+  if(enemy){
+    const portrait=node("canvas");
+    portrait.width=86;
+    portrait.height=76;
+    portrait.setAttribute("aria-hidden","true");
+    drawEnemy(portrait.getContext("2d"),{type:id,x:43,y:48,r:enemy.r,id:0,face:1,age:0,hp:enemy.hp,maxHp:enemy.hp,hit:id==="ghost"},0);
+    card.append(portrait,title,node("p",CODEX[id]));
+  }else{
+    title.prepend(node("span",item.icon));
+    const meta=[basic?id:"自動",item.period+"秒"];
+    if(item.mult) meta.push("攻撃力 ×"+item.mult);
+    card.append(title,node("small",meta.join(" ・ ")),node("p",item.desc));
+    if(basic){
+      const drives=Object.keys(DRIVE_OS).filter(drive=>DRIVE_OS[drive].includes(id));
+      card.append(node("p","対応ドライブ　"+drives.join(" / ")));
+    }
+  }
+  return card;
+}
+function renderCollection(){
+  const catalog=$("catalog");
+  catalogFilters($("filters"),["基本武器とOS","アイテム一覧","図鑑"],label=>{
+    catalog.replaceChildren();
+    if(label==="基本武器とOS"){
+      catalog.append(node("p","ハードウェア画面で、先頭の装着済みドライブの起動OSを選びます。基本武器は専用枠に装備され、レベルアップ時の更新で最大Lv.6まで強化できます。","modal-copy"));
+    }
+    const groups=label==="アイテム一覧"?ITEM_GROUPS:label==="基本武器とOS"?{"基本武器":Object.keys(SYSTEMS)}:{
+      "通常":Object.keys(ENEMIES).filter(id=>!ENEMIES[id].rare && !ENEMIES[id].boss),
+      "レア":Object.keys(ENEMIES).filter(id=>ENEMIES[id].rare),
+      "ボス":Object.keys(ENEMIES).filter(id=>ENEMIES[id].boss)
+    };
+    const sections=Object.entries(groups).map(([name,ids])=>{
+      const section=node("section");
+      section.dataset.group=name;
+      const grid=node("div",undefined,"catalog-grid");
+      grid.append(...ids.map(catalogCard));
+      section.append(node("h2",name+"　"+ids.length+"種"),grid);
+      return section;
+    });
+    if(sections.length>1){
+      const filters=node("div",undefined,"subfilters");
+      catalogFilters(filters,["すべて",...Object.keys(groups)],name=>{
+        for(const section of sections) section.hidden=name!=="すべて" && section.dataset.group!==name;
+      });
+      catalog.append(filters);
+    }
+    catalog.append(...sections);
+  });
+}
+$("open-collection").onclick=()=>{
+  renderCollection();
+  showScreen("collection");
+  window.scrollTo(0,0);
+};
+$("collection-back").onclick=()=>showScreen("home");
+$("setup").onclick=()=>showScreen("workshop");
+$("back").onclick=()=>showScreen("home");
+$("brand").onclick=()=>showScreen("home");
+$("open-guide").onclick=showGuide;
+$("pause").onclick=pauseRun;
+$("sound").onclick=()=>{profile.sound=!profile.sound;saveProfile();renderSound();chirp(448);};
+$("difficulty").value=profile.difficulty;
+$("difficulty").onchange=event=>{profile.difficulty=event.target.value;saveProfile();};
+dialog.addEventListener("cancel",event=>{
+  event.preventDefault();
+  if(modalKind==="pause" || modalKind==="guide"){paused=false;closeDialog();}
+  if(modalKind==="confirm") pauseRun();
+});
+document.addEventListener("keydown",event=>{
+  if(event.metaKey || event.ctrlKey || event.altKey || screen!=="battle" || !run || dialog.open) return;
+  if(event.code==="Space"){
+    event.preventDefault();
+    if(!event.repeat) attack();
+    return;
+  }
+  if(event.code==="Escape"){
+    event.preventDefault();if(!event.repeat) pauseRun();return;
+  }
+  if(/^(Key[WASD]|Arrow(Up|Down|Left|Right))$/.test(event.code)){
+    event.preventDefault();pressed.add(event.code);
+  }
+  if(/^Digit[1-6]$/.test(event.code) && !event.repeat) useAbility(Number(event.code.slice(-1))-1);
+});
+document.addEventListener("keyup",event=>pressed.delete(event.code));
+function attack(target){
+  if(paused || dialog.open || screen!=="battle" || !basicAttack(run,target)) return;
+  chirp(340,.07);
+  renderHud();
+}
+$("basic").onclick=()=>attack();
+function releasePointer(event){
+  if(inputPointer?.id!==event.pointerId) return;
+  if(event.type==="pointerup" && !inputPointer.dragged){
+    const rect=canvas.getBoundingClientRect(),p=run.hero;
+    const centerX=Math.round(clamp(p.x,-WORLD.w/2+canvas.width*.24,WORLD.w/2-canvas.width*.24));
+    const centerY=Math.round(clamp(p.y,-WORLD.h/2+canvas.height*.24,WORLD.h/2-canvas.height*.24));
+    attack({x:centerX+canvas.width*((event.clientX-rect.left)/rect.width-.5),
+            y:centerY+canvas.height*((event.clientY-rect.top)/rect.height-.5)});
+  }
+  inputPointer=null;touch.x=0;touch.y=0;
+  $("stick").classList.remove("active");
+}
+field.addEventListener("pointerdown",event=>{
+  if(inputPointer || !run || run.state!=="play" || dialog.open || event.button!==0) return;
+  const box=field.getBoundingClientRect();
+  inputPointer={id:event.pointerId,x:event.clientX,y:event.clientY};
+  field.setPointerCapture(event.pointerId);
+  $("stick").style.left=event.clientX-box.left+"px";$("stick").style.top=event.clientY-box.top+"px";
+  $("stick").firstElementChild.style.transform="translate(-50%,-50%)";
+  $("stick").classList.add("active");
+});
+field.addEventListener("pointermove",event=>{
+  if(inputPointer?.id!==event.pointerId) return;
+  const dx=event.clientX-inputPointer.x,dy=event.clientY-inputPointer.y;
+  const len=Math.hypot(dx,dy),divisor=Math.max(42,len);
+  if(len>8) inputPointer.dragged=true;
+  touch.x=len>5?dx/divisor:0;touch.y=len>5?dy/divisor:0;
+  $("stick").firstElementChild.style.transform=`translate(calc(-50% + ${touch.x*26}px), calc(-50% + ${touch.y*26}px))`;
+});
+for(const type of ["pointerup","pointercancel","lostpointercapture"]) field.addEventListener(type,releasePointer);
+window.addEventListener("blur",()=>{clearInput();if(screen==="battle" && !dialog.open) pauseRun();});
+document.addEventListener("visibilitychange",()=>{if(document.hidden){clearInput();if(screen==="battle" && !dialog.open) pauseRun();}});
+window.addEventListener("pagehide",saveRun);
+new ResizeObserver(resizeArena).observe(field);
+renderSound();showScreen("home");
+requestAnimationFrame(animate);

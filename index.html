@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PICO ARCADE | ブラウザゲーム</title>
+<meta name="description" content="BIT//REBOOTとRealm-Diver。スマホやPCですぐ遊べる無料のミニゲーム集。">
+<link rel="stylesheet" href="style.css"><link rel="icon" href="icon.svg">
+</head>
+<body>
+<header><div class="wrap bar"><a href="./" class="logo"><img src="icon.svg" alt="">PICO<span>ARCADE</span></a><nav><button id="home" class="active">ゲーム一覧</button><button id="saved"><i data-icon="heart"></i>お気に入り</button></nav></div></header>
+<main class="wrap">
+<section id="hero">
+<img id="banner" alt="">
+<div class="copy"><b class="pick">★　PICK UP</b><h1></h1><p id="desc"></p><a id="play"><i data-icon="play"></i>今すぐ遊ぶ</a></div>
+<div id="dots"></div><div class="arrows"><button class="circle" id="prev" aria-label="前へ">‹</button><button class="circle" id="next" aria-label="次へ">›</button></div>
+</section>
+<div class="heading"><h2><i data-icon="pad"></i><span id="sectionTitle">ゲーム一覧</span></h2><div id="filters"></div></div>
+<section id="cards"></section>
+<footer>© PICO ARCADE</footer>
+</main>
+<script src="games.js"></script><script src="app.js"></script></body></html>
