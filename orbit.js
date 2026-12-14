@@ -186,9 +186,9 @@ function exhaust(parent,color,x,z,width){
   parent.add(jet);
   return jet;
 }
-function fighter(load,tint){
+function fighter(load,tint,paint){
   const [body,wing,tail,glass,gun,engine]=load,g=group(scene);
-  const ivory=[0xe2edff,0x91a5c4,0x303c5e,0x26344f,0xd0ddeb,0xc59044][body],dark=0x172541;
+  const ivory=paint??[0xe2edff,0x91a5c4,0x303c5e,0x26344f,0xd0ddeb,0xc59044][body],dark=0x172541;
   tint??=[0xff5926,0xfdb03a,0x3af7ed,0xe64f9a,0x2c72ef,0xffe597][body];
   const bodies=[
     [[-8,.06,.05],[-2,1,.72],[2,1.48,1],[4,1,.55]],
@@ -1133,11 +1133,11 @@ function urbanize(pt){
     batch.setMatrixAt(batch.count++,m.compose(pos,q,size));
     if(!solid)return;
     if(size.y>220&&size.x>80)castFootprint(p,pos.clone().addScaledVector(V(0,1,0).applyQuaternion(q),-.44*size.y),size.x,size.y);
-    if(pos.distanceToSquared(pt)>7200**2)return;
+    if(range>(8650+size.y*.5)**2)return;
     const half=size.clone().multiplyScalar(.5),b={type:i,pos,half,rotation:q,inverse:q.clone().invert()};
     const axes=new T.Matrix3().setFromMatrix4(new T.Matrix4().makeRotationFromQuaternion(q));
     axes.elements=axes.elements.map(Math.abs);
-    const reach=half.clone().applyMatrix3(axes).addScalar(35);
+    const reach=half.clone().applyMatrix3(axes).addScalar(58);
     const lo=pos.clone().sub(reach).divideScalar(512).floor();
     const hi=pos.clone().add(reach).divideScalar(512).floor();
     for(let x=lo.x;x<=hi.x;x++)for(let y=lo.y;y<=hi.y;y++)for(let z=lo.z;z<=hi.z;z++){
@@ -1472,85 +1472,19 @@ function fly(dt){
 }
 // Only the silhouette is visible at formation distance. Keep each aircraft's
 // actual loadout for close passes and break-up, including its chosen wing plan.
-function formationShip(load,tint){
-  const ship=group(scene),full=fighter(load,tint),far=group(ship);
+function formationShip(load,tint,paint){
+  const ship=group(scene),full=fighter(load,tint,paint),far=group(ship);
   ship.add(full);
   const [body,wing]=load;
   mesh(far,shapes['h'+body],tint);
   for(const sign of [-1,1]){
     const side=group(far);side.scale.x=sign;
-    const foil=mesh(side,shapes['w'+wing],0x91a6bd);
+    const foil=mesh(side,shapes['w'+wing],paint??0x91a6bd);
     foil.rotation.y=[-.46,.36,-.19,-.65,.13,-.31][wing];
     foil.position.z=[0,1.5,.6,-.64,1.22,.44][wing];
   }
   full.visible=false;ship.userData={full,far};
   return ship;
-}
-function spawn(hostile){
-  const {air,n,p,alt}=environment(pos());
-  let axis=facing(),right=V(1,0,0).applyQuaternion(player.quaternion);
-  if(air>.2){
-    axis.projectOnPlane(n);if(axis.length()<.1)axis.crossVectors(right,n);axis.normalize();
-    right.crossVectors(axis,n).normalize();
-  }
-  const center=pos().clone().addScaledVector(axis,hostile?5550:4750).addScaledVector(right,hostile?0:2850);
-  const team={hostile,detected:false,dir:axis.clone().negate(),anchor:center,planet:air>.2?p:null,expires:clock+75};
-  for(let i=-1;i<=1;i++){
-    const load=parts.map(list=>Math.floor(rng()*list.length)),s=stats(load),obj=formationShip(load,hostile?0xff304b:0xf7b432);
-    obj.scale.setScalar(2.6);
-    const offset=right.clone().multiplyScalar(i*325).addScaledVector(axis,Math.abs(i)*225);
-    obj.position.copy(center).add(offset);
-    if(team.planet){
-      obj.position.sub(p.center).setLength(p.r+Math.max(p.surface(obj.position.clone().sub(p.center).normalize())+370,clamp(alt,520,AIR_TOP))).add(p.center);
-      offset.copy(obj.position).sub(center);
-    }
-    obj.quaternion.setFromUnitVectors(forward,team.dir);
-    enemies.push({obj,team,offset,s,hp:s.hp,fire:clock+3,phase:rng()*6,vel:V()});
-  }
-}
-
-function ai(dt){
-  // One formation per encounter. Re-roll the delay even when local airspace is full.
-  if(clock>=waveAt){
-    const present=faction=>enemies.some(e=>e.team.hostile===faction);
-    if(enemies.length<6){
-      const hostile=present(false)||(!present(true)&&rng()<.72);
-      if(!present(hostile)){
-        spawn(hostile);
-        message(hostile?'敵対編隊を探知':'中立編隊が付近を航行中');
-      }
-    }
-    waveAt=clock+36+36*rng();
-  }
-  for(const team of new Set(enemies.map(e=>e.team)))team.anchor.addScaledVector(team.dir,223*dt);
-  for(const e of enemies){
-    const {obj,s,team}=e,delta=pos().clone().sub(obj.position),dist=delta.length(),dir=delta.normalize();
-    const ground=environment(obj.position);
-    obj.userData.full.visible=dist<1250;obj.userData.far.visible=dist>=1250;
-    if(team.hostile&&dist<4720)team.detected=true;
-    const hunt=team.detected;
-    const aim=hunt?dir.clone():team.anchor.clone().add(e.offset).sub(obj.position).normalize();
-    if(hunt&&dist<1050)aim.addScaledVector(V(Math.cos(e.phase),Math.sin(e.phase),.25),1.45).normalize();
-    const ahead=obj.position.clone().addScaledVector(aim,210);
-    const lift=ground.clearance<290||nearbyBuilding(ahead,42);
-    if(lift)aim.addScaledVector(ground.n,2).normalize();
-    const rot=new T.Quaternion().setFromUnitVectors(forward,aim);
-    obj.quaternion.rotateTowards(rot,dt*(s.yaw+s.pitch)*rad*.65);
-    const heading=forward.clone().applyQuaternion(obj.quaternion);
-    e.vel.copy(heading).multiplyScalar(hunt?s.speed*(dist>1800?.63:.32):223);
-    obj.position.addScaledVector(e.vel,dt);
-    if(ground.clearance<55)obj.position.addScaledVector(ground.n,56-ground.clearance);
-    const collision=obstacle(obj.position,10);
-    if(collision){
-      obj.position.addScaledVector(collision,dt*980);
-      obj.quaternion.setFromUnitVectors(forward,collision);
-    }
-    if(hunt&&dist<2850&&heading.dot(dir)>.86&&clock>e.fire){
-      shoot(obj,s,false,dir);e.fire=clock+1.25+s.interval*2+rng()*.8;
-    }
-    if(dist<18)hurt(12);
-    if(dist>14500||(!hunt&&clock>team.expires))e.depart=true;
-  }
 }
 function shoot(obj,s,pierce=false,dir=null,salvo=false){
   const mine=obj===player,origin=obj.position.clone();
@@ -1633,7 +1567,7 @@ function updateObjects(dt){
     }
   }
   for(const a of [shots,sparks,scraps,enemies])for(let i=a.length-1;i>=0;i--){
-    const o=a[i];if(o.life<=0||o.hp<=0||o.depart){scene.remove(o.m||o.obj);a.splice(i,1)}
+    const o=a[i];if(o.life<=0||o.hp<=0||o.depart){if(a===enemies)releaseWake(o);scene.remove(o.m||o.obj);a.splice(i,1)}
   }
 }
 
@@ -1742,11 +1676,12 @@ function drawHud(){
   gauge('耐久',profile.hp,spec.hp,27,profile.hp<40?red:cyan);
   gauge('燃料',profile.fuel,spec.fuel,55,profile.fuel<spec.fuel*.2?red:amber,2);
   label('積載 '+profile.cargo+'/'+spec.hold,18,88,green,fs);
+  patrolReadout(mini);
   const center=w<480?w*.55:w/2;
   ctx.fillStyle='#04132988';
   ctx.fillRect(center-(mini?44:68),10,mini?88:136,41);
-  label(env.air>.005?env.p.name+'  '+(env.gravity/9.81).toFixed(2)+' G':'DEEP SPACE',center,26,cyan,fs,'center');
-  label(env.air>.005?'対地 '+Math.round(env.clearance)+' m':'撃墜 '+profile.kills,center,45,'white',fs,'center');
+  label(env.alt<AIR_TOP?env.p.name+'  '+(env.gravity/9.81).toFixed(2)+' G':'DEEP SPACE',center,26,cyan,fs,'center');
+  label(env.alt<AIR_TOP?'対地 '+Math.round(env.clearance)+' m':'撃墜 '+profile.kills,center,45,'white',fs,'center');
   const n=places[nav],d=pos().distanceTo(n.center)-n.r;
   marker(n.center,'',cyan,11,true);
   courseHUD(env,mini);
@@ -1870,9 +1805,10 @@ function help(home){
   <b>N</b>　目的地切替　　<b>G</b>　自動航行の切替　　<b>Esc</b>　一時停止</p>
   <p>スマホは横画面推奨。左右のボタンを同時に押せます。目的地・自動航行・救援はメニューから選べます。</p>
   <p>機体には慣性が働きます。緑の小さな丸は実際の進行方向です。減速は早めに。宇宙でスロットルを最大にして直進すると高速巡航に入ります。宇宙ゴミと岩石は主砲で破壊できます。出撃後10秒間は編隊が出現しません。</p>
-  <p>赤の編隊は接近すると攻撃します。黄の編隊は攻撃すると全機が敵対します。照準を合わせて撃ち、緑の破片の116m以内を飛びましょう。</p>
+  <p>最初から敵対する赤の編隊は宇宙にだけ出現します。大気圏内に現れる編隊はすべて中立（黄）です。1機でも攻撃すると編隊全体が敵対します。照準を合わせて撃ち、緑の破片の116m以内を飛びましょう。</p>
   <p>格納庫の「コースへ出撃」から各惑星のスタート地点へ直行できます。光るリングを順に10個通過すると記録を保存します。燃料と耐久は通常出撃と共通です。大気圏は高度18km、建造物の高さは地表から最大9kmです。</p>
-  ${planets.map((p,i)=>`<p><b>${p.name}　${cultures[i].city}</b>　${cultures[i].description}</p>`).join('')}
+  ${planets.map((p,i)=>`<p><b>${p.name}　${cultures[i].city}</b>　${cultures[i].description}<br>${patrols[p.name].description}</p>`).join('')}
+  <p>現地の編隊は街路や橋の下、谷の間を飛びます。交戦中の機体は大気圏の内外を追ってくることがあります。</p>
   <p>惑星へは自動航行が便利です。到着後は機首を水平に戻し、重力に合わせて少し上向きに飛びます。宇宙へは上昇を続けます。コロニー NEXUS の中心から760m以内で入港します。</p>
   <p>燃料はスロットルを上げるほど多く消費します。コロニーの給油料金は6 Lごとに1 CRで、端数は切り上げます。</p>
   <p>撃墜時は積荷を失います。装備・所持金・機体状態はこのブラウザに保存されます。再開地点はコロニーです。</p>
@@ -1885,7 +1821,7 @@ function pause(){
   <div class="row">${places.map((p,i)=>`<button data-nav="${i}" class="${i===nav?'selected':''}">${p.name}　${((pos().distanceTo(p.center)-p.r)/1000).toFixed(1)} km<br>${i?(p.g/9.81).toFixed(2)+' G':'コロニー'}</button>`).join('')}</div>
   <p>目的地を選び、自動航行で接近できます。操縦入力で解除します。戦闘中や低空では衝突に注意してください。</p>
   <div class="row"><button class="primary" id="resume">再開</button><button id="guide">自動航行 ${assist?'解除':'開始'}</button>
-  <button id="help">操作方法</button><button id="sound">音 ${sound?'ON':'OFF'}</button><button id="rescue">救援要請</button></div></section>`);
+  <button id="help">操作方法</button><button id="sound">音 ${sound?'ON':'OFF'}</button><button id="rescue">救援要請</button></div>${patrolBrief()}</section>`);
   menu.querySelectorAll('[data-nav]').forEach(b=>b.onclick=()=>{nav=+b.dataset.nav;assist=false;pause()});
   $('resume').onclick=resume;$('guide').onclick=()=>{assist=!assist;resume()};
   $('help').onclick=()=>help(false);$('sound').onclick=()=>{sound=!sound;pause()};
@@ -1897,6 +1833,7 @@ function pause(){
 
 function dock(info=''){
   for(const burst of bursts)burst.at=-10;
+  for(const e of enemies)releaseWake(e);
   for(const arr of [enemies,shots,scraps,sparks]){
     for(const o of arr)scene.remove(o.m||o.obj);
     arr.length=0;

@@ -32,6 +32,9 @@ h2{margin:6px 0 14px}h3{font-size:15px;color:#9bbbd5;margin:16px 0 7px}
  #menu{padding-left:max(5vw,env(safe-area-inset-left));padding-right:max(5vw,env(safe-area-inset-right))}
 }
 @media(orientation:portrait){#menu:has(h1) section{transform:translateY(-7vh)}}
+.patrolBrief{border-top:1px solid #315373;margin-top:18px}
+.patrolInfo{font-size:13px;padding:5px 0;color:#d6e8f7;line-height:1.55}
+@media(max-width:520px){.patrolInfo{font-size:11px}}
 </style>
 <canvas id="world"></canvas><canvas id="hud"></canvas>
 <div id="flight" hidden><button id="pause">Ⅱ メニュー</button>
@@ -42,5 +45,6 @@ h2{margin:6px 0 14px}h3{font-size:15px;color:#9bbbd5;margin:16px 0 7px}
 <button data-k="Space" style="grid-column:span 2;width:100%;color:#68faff">FIRE</button><button data-k="ArrowDown">−</button></div></div></div>
 <div id="menu">起動中…</div>
 <script src="orbit-three.min.js"></script>
-<script src="orbit.js?v=flight3"></script>
+<script src="orbit-patrol.js?v=flight4"></script>
+<script src="orbit.js?v=flight4"></script>
 </html>
