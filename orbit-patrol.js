@@ -19,8 +19,63 @@ const patrols={
     description:'星晶隊はNeedleを中心に高低差をつけ、尖塔の間へ交互に降下して再上昇します。',
     parts:[[2,0,4],[5,3,1],[3,4,1],[3,5,0],[1,0,5],[5,2,4]],
     width:342,depth:257,level:540,pace:344
+  },
+  VERDE:{
+    name:'樹冠隊',paint:0xc9edc6,trim:0x2ab279,trail:0x98fe86,
+    description:'樹冠隊はGull主翼のSwiftが先行し、空中庭園を回り込むように緩く交差します。',
+    parts:[[0,3,1],[4,0,1],[5,1,2],[1,2,3],[0,3,1],[3,4,1]],
+    width:425,depth:285,level:345,pace:304,spread:1.16,cycle:.4
+  },
+  DUNE:{
+    name:'砂紋隊',paint:0xffdfa0,trim:0xb65e23,trail:0xffd36f,
+    description:'砂紋隊はAtlasを先頭に低い縦列を組み、砂丘を越えて一機ずつ離脱します。',
+    parts:[[1,0,5],[0,2,4],[4,2,1],[4,5,1],[4,3,0],[4,0,2]],
+    width:172,depth:475,level:234,pace:268,spread:1.4,cycle:.7
+  },
+  LUMEN:{
+    name:'鏡光隊',paint:0xffdbea,trim:0xcf44a4,trail:0xffa7db,
+    description:'鏡光隊のGeminiは左右へ広く開き、鏡晶の谷へ交互に滑り込みます。',
+    parts:[[4,2,0],[1,5,3],[3,1,4],[3,5,0],[1,4,3],[5,2,4]],
+    width:445,depth:284,level:710,pace:363,spread:1.2,cycle:1.15
+  },
+  TIDAL:{
+    name:'黒潮隊',paint:0x253579,trim:0xffca74,trail:0x8ec3ff,
+    description:'黒潮隊はMantaとAtlasで海面近くに広がり、堤防を避けながら浅く交差します。',
+    parts:[[3,1,5],[2,4,0],[5,2,0],[0,1,4],[2,5,0],[3,0,4]],
+    width:650,depth:198,level:172,pace:248,spread:.84,cycle:.47
+  },
+  JASPER:{
+    name:'赤銅隊',paint:0x713042,trim:0xff9665,trail:0xff7b80,
+    description:'赤銅隊のBisonは放熱筒の合間を小さな間隔で進み、早めに方向を変えます。',
+    parts:[[5,3,1],[4,2,3],[0,2,5],[4,2,1],[5,0,3],[0,1,4]],
+    width:122,depth:332,level:410,pace:232,spread:.76,cycle:.48
+  },
+  AURUM:{
+    name:'金環隊',paint:0xe7dbb0,trim:0xe09b24,trail:0xffef97,
+    description:'金環隊はSwiftを中心に、集光塔の外側を大きく旋回する縦列飛行が得意です。',
+    parts:[[0,4,2],[3,1,5],[1,0,4],[3,5,2],[3,4,0],[5,2,0]],
+    width:234,depth:360,level:365,pace:321,spread:1.8,cycle:.78
+  },
+  NYX:{
+    name:'月影隊',paint:0x3c426e,trim:0x62e4ff,trail:0x67f6ff,
+    description:'月影隊のNeedleは軽い重力を生かして高度を取り、短い間隔で次々に降下します。',
+    parts:[[2,4,3],[5,0,3],[4,3,0],[5,3,0],[4,1,5],[5,4,2]],
+    width:291,depth:290,level:881,pace:387,spread:.84,cycle:1.35
+  },
+  CORAL:{
+    name:'朱枝隊',paint:0xffccc2,trim:0xc94163,trail:0xff9f98,
+    description:'朱枝隊はGeminiを先頭に、環礁の内側で小刻みに編隊の左右を入れ替えます。',
+    parts:[[4,0,3],[1,4,5],[1,5,3],[2,5,0],[0,2,3],[4,0,5]],
+    width:369,depth:238,level:275,pace:326,spread:.73,cycle:.86
+  },
+  CIRRUS:{
+    name:'巻雲隊',paint:0xd7f4ff,trim:0x469bdf,trail:0x91f8ff,
+    description:'巻雲隊はRaptor主翼のAtlasを中心に、長い上昇旋回を挟みながら雪原に降ります。',
+    parts:[[1,2,0],[3,4,1],[4,1,2],[0,3,4],[1,3,5],[2,5,4]],
+    width:393,depth:325,level:824,pace:308,spread:1.13,cycle:.82
   }
 };
+for(const world of atlas)patrols[world.name].pattern=world.arch;
 function patrolLoad(fleet,slot){
   if(!fleet)return parts.map(list=>Math.floor(rng()*list.length));
   return fleet.parts.map((pool,index)=>{
@@ -33,7 +88,8 @@ function patrolLoad(fleet,slot){
 function patrolSurface(p,point){
   const n=point.clone().sub(p.center),alt=n.length()-p.r;
   // Above all peaks the exact triangle query is unnecessary.
-  return alt>p.rough*1.65+200?alt:alt-p.surface(n.normalize());
+  if(alt>p.rough*1.65+200)return alt;
+  return deckHeight(p,point)??alt-p.surface(n.normalize());
 }
 function openSky(p,point,padding=46){
   return !nearbyBuilding(point,padding)&&patrolSurface(p,point)>padding+18;
@@ -88,38 +144,59 @@ function patrolApproach(p){
   return null;
 }
 const spaceWing={width:325,depth:225};
-function spawn(requestHostile,viewer=environment(pos())){
+function spawn(requestHostile,viewer=environment(pos()),crossing=false,flank=1){
   const {n,p,alt,clearance}=viewer;
   const home=alt<AIR_TOP?p:null,fleet=home?patrols[p.name]:null;
   // Only space encounters may start hostile. Local patrols still retaliate
   // as a group when struck, and an existing pursuit can cross the boundary.
   const hostile=!home&&requestHostile;
-  let axis=facing(),side=V(1,0,0).applyQuaternion(player.quaternion);
+  crossing=crossing&&!home;
+  // A fast pass must clear the actual velocity vector, even in a sideslip.
+  // Both flights share the same side so their first crossing stays off track.
+  const travel=velocity.clone().add(fall),pace=travel.length(),fast=pace>=800;
+  let axis=fast?travel.normalize():facing(),side=V(1,0,0).applyQuaternion(player.quaternion);
+  if(fast)side=tangentHeading(side,axis);
   if(home){
     axis.projectOnPlane(n);if(axis.length()<.1)axis.crossVectors(n,side);
     axis.normalize();side.crossVectors(axis,n).normalize();
   }
-  const approach=home?patrolApproach(home):null;
+  const approach=home&&!fast?patrolApproach(home):null;
   const center=approach?.center??pos().clone();
   if(!approach){
     // Put local patrols on a visible pass. In open space neutral traffic
     // stays off to one side.
-    const lateral=!home&&!hostile?2850:0;
-    center.addScaledVector(axis,lateral?4750:5550).addScaledVector(side,lateral);
+    const split=crossing?(hostile?-1780:1780):0;
+    const lane=fast?flank*(home?3250:clamp(4000+pace*.4,4500,5400)):0;
+    const lateral=lane+split+(!fast&&!crossing&&!home&&!hostile?2850:0);
+    const ahead=fast&&!home?clamp(pace*2.2,6500,11000):crossing?6040:lateral?4750:5550;
+    center.addScaledVector(axis,ahead).addScaledVector(side,lateral);
     // During descent the point ahead can already be in the atmosphere. Leave
     // room for both wingmen, moving the full flight to a tangent if needed.
     const margin=Math.hypot(spaceWing.width,spaceWing.depth)+35;
-    if(!home&&center.distanceTo(p.center)<p.r+AIR_TOP+margin){
+    if(!home&&(center.distanceTo(p.center)<p.r+AIR_TOP+margin||(crossing&&alt<AIR_TOP+(fast?14400:6900)))){
       axis=tangentHeading(axis,n);
       side.crossVectors(axis,n).normalize();
-      center.copy(pos()).addScaledVector(axis,lateral?4750:5550).addScaledVector(side,lateral);
+      center.copy(pos()).addScaledVector(axis,ahead).addScaledVector(side,lateral);
+    }
+    if(crossing){
+      // Two incoming flights on converging routes, offset from the pilot.
+      const vertical=side.clone().cross(axis);
+      axis.multiplyScalar(.6).addScaledVector(side,Math.sign(split)).normalize();
+      side.crossVectors(axis,vertical).normalize();
     }
   }else{
     const normal=center.clone().sub(p.center).normalize();
     axis=tangentHeading(approach.dir,normal);side.crossVectors(axis,normal).normalize();
   }
+  // Keep the two flight paths visibly separated against the star field.
+  // At the atmospheric edge all three positions stay on the tangent plane.
+  const tier=crossing&&alt>AIR_TOP+(fast?14400:6900)?side.clone().cross(axis).normalize():null;
+  if(tier)center.addScaledVector(tier,hostile?260:-100);
   const dir=axis.clone().negate();
-  const team={hostile,detected:false,dir,side,anchor:center,planet:home,fleet,expires:clock+75};
+  // raider is allegiance at launch. hostile/detected only describe the
+  // relationship to the player. Killing a rival must never change this.
+  const team={raider:hostile,hostile,detected:false,counter:null,focusUntil:0,
+    dir,side,anchor:center,planet:home,fleet,expires:clock+75};
   if(home){
     const radial=center.clone().sub(p.center).normalize();
     dir.copy(tangentHeading(dir,radial));
@@ -134,13 +211,14 @@ function spawn(requestHostile,viewer=environment(pos())){
     const load=patrolLoad(fleet,slot),s=stats(load);
     const obj=formationShip(load,fleet?.trim??(hostile?0xff304b:0xf7b432),fleet?.paint);
     obj.scale.setScalar(2.6);
-    const rank=fleet===patrols.EMBER?(slot===-1?2:slot):Math.abs(slot);
+    const rank=fleet?.pattern===1?(slot===-1?2:slot):Math.abs(slot);
     const offset=side.clone().multiplyScalar(slot*(fleet?.width??spaceWing.width)).addScaledVector(axis,rank*(fleet?.depth??spaceWing.depth));
+    if(tier)offset.addScaledVector(tier,(hostile?-310:310)*slot);
     obj.position.copy(center).add(offset);
     let level=0;
     const heading=dir.clone();
     if(home){
-      const stagger=fleet===patrols.RIME?(slot+1)*311:Math.abs(slot)*58;
+      const stagger=fleet?.pattern===2?(slot+1)*311:Math.abs(slot)*58;
       level=Math.max(165,team.level+stagger);
       obj.position.copy(approachSlot(p,obj.position,dir,side,level,slot));
       const normal=obj.position.clone().sub(p.center).normalize();
@@ -150,12 +228,13 @@ function spawn(requestHostile,viewer=environment(pos())){
     }else obj.quaternion.setFromUnitVectors(forward,heading);
     const phase=rng()*2*Math.PI;
     enemies.push({obj,team,load,slot,offset,level,s,hp:s.hp,phase,fire:clock+3,vel:V(),heading,
+      rival:null,volleyAt:clock+1.35+phase*.12,burst:0,breakUntil:0,
       speed:fleet?.pace??223,bank:0,replan:0,passUntil:0,passSide:slot||1,stage:'巡航'});
   }
   return team;
 }
 function advancePatrol(team,dt){
-  if(team.detected)return;
+  if(team.detected||team.engaged)return;
   if(!team.planet){team.anchor.addScaledVector(team.dir,223*dt);return}
   // Carry the formation around the actual sphere, not along a chord through it.
   const p=team.planet,theta=team.fleet.pace*dt/team.anchor.distanceTo(p.center);
@@ -188,29 +267,29 @@ function patrolGoal(e,ground,viewer){
     }
     const closing=1-T.MathUtils.smoothstep(distance,420,2000);
     const below=1-T.MathUtils.smoothstep(distance,580,1130);
-    if(fleet===patrols.AQUA){
+    if(fleet?.pattern===0){
       // Harbor wings split over the water and cross back through the lead.
-      const sweep=Math.sin(elapsed*.58+e.phase*.12);
-      const cross=slot*(810+340*sweep)*(1-closing)-slot*330*below;
+      const sweep=Math.sin(elapsed*(fleet.cycle??.58)+e.phase*.12);
+      const cross=slot*(fleet.spread??1)*(810+340*sweep)*(1-closing)-slot*330*below;
       goal.addScaledVector(side,cross+(slot?0:290*sweep));
-      level=T.MathUtils.lerp(playerLevel,155+67*Math.abs(slot)+38*sweep,low*(1-closing*.84));
+      level=T.MathUtils.lerp(playerLevel,fleet.level-40+67*Math.abs(slot)+38*sweep,low*(1-closing*.84));
       pace=s.speed*(.54-.22*closing);
       e.stage=closing>.5?'交差':'左右展開';
-    }else if(fleet===patrols.EMBER){
+    }else if(fleet?.pattern===1){
       // A staggered procession through the gorge. The rear ships pause their
       // advance when the previous ship is still in the same narrow passage.
-      goal.addScaledVector(side,slot*(110+80*closing));
-      level=T.MathUtils.lerp(playerLevel,251+72*Math.abs(slot),low*(1-closing*.78));
+      goal.addScaledVector(side,slot*(fleet.spread??1)*(110+80*closing));
+      level=T.MathUtils.lerp(playerLevel,fleet.level-49+72*Math.abs(slot),low*(1-closing*.78));
       pace=s.speed*(.435-.158*closing);
       if(enemies.some(other=>other!==e&&other.team===team&&other.obj.position.distanceToSquared(at)<340**2&&
         other.obj.position.distanceToSquared(pos())<distance*distance))pace*=.7;
       e.stage='縦列進出';
     }else{
       // The three observatory pilots take turns descending through the spires.
-      const cycle=(elapsed+5*(slot+1))%15;
+      const cycle=(elapsed*(fleet.cycle??1)+5*(slot+1))%15;
       const high=T.MathUtils.smoothstep(cycle,7,12)*(1-T.MathUtils.smoothstep(cycle,13,15))+
         (1-T.MathUtils.smoothstep(cycle,0,4));
-      const arc=(slot||1)*(220+890*high);
+      const arc=(slot||1)*(fleet.spread??1)*(220+890*high);
       goal.addScaledVector(side,arc);
       level=Math.max(142,playerLevel*(.8+.2*high)+high*1150);
       pace=s.speed*(cycle<5?.64:cycle<7?.39:.49);
@@ -226,14 +305,14 @@ function patrolGoal(e,ground,viewer){
       e.passSide*=-1;
       const front=tangentHeading(e.heading,n);
       e.exit=front.clone().multiplyScalar(.48).addScaledVector(front.cross(n),e.passSide).normalize();
-      e.passUntil=clock+(fleet===patrols.EMBER?3.9:2.8);
+      e.passUntil=clock+(fleet?.pattern===1?3.9*(fleet.spread??1)**.5:2.8);
       e.returnAt=e.passUntil+2.7;
     }
     if(clock<e.passUntil){
       goal.copy(e.exit).multiplyScalar(1420);
-      pace=s.speed*(fleet===patrols.EMBER?.4:.56);
-      level=fleet===patrols.RIME?playerLevel+1120:T.MathUtils.lerp(playerLevel,fleet.level,low);
-      e.stage=fleet===patrols.RIME?'上昇旋回':'離脱旋回';
+      pace=s.speed*(fleet?.pattern===1?.4:.56);
+      level=fleet?.pattern===2?playerLevel+1120:T.MathUtils.lerp(playerLevel,fleet.level,low);
+      e.stage=fleet?.pattern===2?'上昇旋回':'離脱旋回';
     }
   }
   // Nearby flights may share a street, but avoid converging on the same point.
@@ -406,17 +485,142 @@ function surfacePilot(e,ground,viewer,dt){
   obj.rotateZ(-e.bank);
 }
 
+// A raider can initiate a fight. A patrol may only fire back at the team
+// that hit it. All three pilots share that decision, but pick their own marks.
+function spaceTarget(e){
+  const {team,obj}=e;
+  if(e.region.alt<AIR_TOP||(!team.raider&&!team.counter))return null;
+  if(team.focusUntil>clock&&e.distance<5300)return null;
+  let mark=null,best=Infinity;
+  for(const other of enemies){
+    if(other.team===team||other.hp<=0||other.depart||other.region.alt<AIR_TOP)continue;
+    if(team.raider?other.team.raider:other.team!==team.counter)continue;
+    const d=obj.position.distanceToSquared(other.obj.position);
+    if(d>(other===e.rival?9600:7800)**2)continue;
+    const score=d*(other===e.rival?.48:1)*(e.slot===other.slot?.62:1);
+    if(score<best){best=score;mark=other}
+  }
+  // One wingman can peel off to confront a nearby player. A direct hit
+  // from the player gets the whole flight's attention for a few seconds.
+  if(team.detected&&e.slot===1&&e.distance<2350)return null;
+  return mark;
+}
+function coordinateSpace(teams){
+  for(const e of enemies){
+    const mark=spaceTarget(e);
+    if(mark!==e.rival){
+      e.rival=mark;e.burst=0;e.breakUntil=0;
+      if(mark)e.volleyAt=Math.max(e.volleyAt,clock+.15);
+    }
+  }
+  for(const team of teams){
+    const engaged=enemies.some(e=>e.team===team&&e.rival);
+    if(team.engaged&&!engaged){
+      // Rally around a survivor instead of chasing a stale patrol waypoint.
+      const lead=enemies.find(e=>e.team===team&&e.hp>0);
+      if(lead)team.anchor.copy(lead.obj.position).sub(lead.offset);
+      team.expires=clock+45;
+    }
+    team.engaged=engaged;
+    if(team.counter&&!teams.has(team.counter))team.counter=null;
+  }
+}
+function duelCourse(e,dt){
+  const {rival,heading,s,obj}=e;
+  const delta=rival.obj.position.clone().sub(obj.position),d=delta.length();
+  const toward=delta.normalize();
+  // After a close pass, keep flying past the other ship briefly before banking
+  // back. The offset varies with the ship so the two teams do not pile up.
+  if(clock>=e.breakUntil&&d<720&&heading.dot(toward)>.5){
+    const normal=V(Math.cos(e.phase),Math.sin(e.phase),.38);
+    e.breakDir=heading.clone().addScaledVector(tangentHeading(normal,heading),1.05).normalize();
+    e.breakUntil=clock+1.05+.075*e.phase;
+  }
+  const passing=clock<e.breakUntil;
+  const aim=passing?e.breakDir.clone():toward;
+  e.stage=passing?'離脱旋回':e.team.raider?'編隊を攻撃':'反撃';
+  const pace=s.speed*(passing?.49:d>2350?.51:.32);
+  e.speed=T.MathUtils.damp(e.speed,pace,2.2,dt);
+  return aim.normalize();
+}
+function duelFire(e){
+  if(clock<e.volleyAt||clock<e.breakUntil)return;
+  const {rival,team,s,obj}=e;
+  if(!rival||rival.hp<=0||rival.depart)return;
+  const dir=rival.obj.position.clone().sub(obj.position);
+  if(dir.lengthSq()>2840**2||dir.normalize().dot(e.heading)<.82)return;
+  shoot(obj,s,{dir,source:team,target:rival});
+  // Burst length follows the equipped gun. Keep player-facing weapon
+  // cadence and damage independent of the pace of NPC fights.
+  if(!e.burst)e.burst=Math.max(1,Math.round(.57/s.interval));
+  e.volleyAt=clock+(--e.burst?s.interval:Math.max(s.interval,.83)+rng()*.45);
+}
+// In open space the wings can slide past one another. Start separating
+// before two ships' paths meet, including after they resume chasing the pilot.
+function avoidSpaceTraffic(e,aim){
+  const motion=e.heading.clone().multiplyScalar(e.speed);
+  // Anticipate the pilot's actual motion, including drift. Choose a stable
+  // escape side even when the two flight paths meet exactly head-on.
+  if(e.distance<2400){
+    const gap=e.obj.position.clone().sub(pos());
+    const rel=motion.clone().sub(velocity).sub(fall);
+    const t=clamp(-gap.dot(rel)/Math.max(1,rel.lengthSq()),0,1.3);
+    gap.addScaledVector(rel,t);
+    const d=gap.length();
+    if(d<165){
+      const side=d<2?tangentHeading(e.team.side,e.heading):gap.normalize();
+      aim.addScaledVector(side,(165-d)*.014*(1-t*.46));
+    }
+  }
+  for(const other of enemies){
+    if(e===other||other.hp<=0||other.depart)continue;
+    const gap=e.obj.position.clone().sub(other.obj.position);
+    if(gap.lengthSq()>1550**2)continue;
+    const rel=motion.clone().sub(other.vel);
+    const t=clamp(-gap.dot(rel)/Math.max(1,rel.lengthSq()),0,.84);
+    gap.addScaledVector(rel,t);
+    const d=gap.length();
+    if(d<185)aim.addScaledVector(gap.normalize(),(185-d)*.007*(1-t*.69));
+  }
+  return aim.normalize();
+}
 function orbitPilot(e,delta,dist,dt){
   const {obj,s,team}=e;
-  const aim=team.detected?delta.clone():team.anchor.clone().add(e.offset).sub(obj.position).normalize();
-  if(team.detected&&dist<1050)aim.addScaledVector(V(Math.cos(e.phase),Math.sin(e.phase),.25),1.45).normalize();
-  const rotation=new T.Quaternion().setFromUnitVectors(forward,aim);
+  let aim;
+  if(e.rival)aim=duelCourse(e,dt);
+  else{
+    if(team.detected){
+      aim=delta.clone();
+      if(dist<1050){
+        // Keep a recently provoked flight facing the pilot on its first pass.
+        // Peel away at short range instead of circling outside firing angle.
+        const start=team.focusUntil>clock?265:640;
+        const drift=1.45*(1-T.MathUtils.smoothstep(dist,start,start+385));
+        aim.addScaledVector(V(Math.cos(e.phase),Math.sin(e.phase),.25),drift).normalize();
+      }
+      e.speed=s.speed*(dist>1800?.63:.32);
+      e.stage='自機を追跡';
+    }else{
+      aim=team.anchor.clone().add(e.offset).addScaledVector(team.dir,440).sub(obj.position);
+      e.speed=clamp(223+(aim.length()-440)*.25,155,480);
+      aim.normalize();
+      e.stage='巡航';
+    }
+  }
+  const rotation=new T.Quaternion().setFromUnitVectors(forward,avoidSpaceTraffic(e,aim));
   obj.quaternion.rotateTowards(rotation,dt*(s.yaw+s.pitch)*rad*.65);
   e.heading.copy(forward).applyQuaternion(obj.quaternion);
-  e.speed=team.detected?s.speed*(dist>1800?.63:.32):223;
   e.path=null;
   e.vel.copy(e.heading).multiplyScalar(e.speed);
   obj.position.addScaledVector(e.vel,dt);
+  // Resolve the last few metres of a glancing pass at very high relative speed.
+  for(const other of enemies)if(other!==e&&other.hp>0){
+    const d=obj.position.distanceTo(other.obj.position);
+    if(d<66){
+      const away=obj.position.clone().sub(other.obj.position);
+      obj.position.addScaledVector(d?away.normalize():team.side,66-d);
+    }
+  }
   const collision=obstacle(obj.position,10);
   if(collision){
     obj.position.addScaledVector(collision,dt*980);
@@ -437,53 +641,73 @@ function patrolFire(e,ground,dist,dir){
   const {team,s,obj}=e;
   if(!team.detected||clock<=e.fire)return;
   const fleet=team.fleet;
-  const reach=fleet===patrols.EMBER?2260:fleet===patrols.RIME?3020:2850;
+  const reach=fleet?.pattern===1?2260:fleet?.pattern===2?3020:2850;
   if(dist>=reach||e.heading.dot(dir)<.86)return;
   if(ground.alt<AIR_TOP&&!visibleAcross(ground.p,obj.position,pos())){
     e.fire=clock+.23;return;
   }
-  shoot(obj,s,false,dir);
+  shoot(obj,s,{dir,source:team});
   let delay=1.25+s.interval*2+rng()*.8;
-  if(fleet===patrols.AQUA){
+  if(fleet?.pattern===0){
     // Short paired flashes from the two harbor flanks, then a longer pause.
     e.pair=!e.pair;
     delay=e.pair?.36+s.interval:3.12+s.interval+rng()*.65;
-  }else if(fleet===patrols.EMBER){
+  }else if(fleet?.pattern===1){
     delay=2.16+s.interval*2.5+rng()*.73;
-  }else if(fleet===patrols.RIME){
+  }else if(fleet?.pattern===2){
     delay=e.stage==='急降下'?1.4+s.interval:2.65+s.interval*2;
   }
   e.fire=clock+delay;
 }
-function ai(dt){
-  // Preserve the original grace period, encounter odds and population cap.
-  if(clock>=waveAt){
+// A crossing is a single scheduled encounter. It uses the same maximum of
+// two three-ship flights, and never creates a raider inside the atmosphere.
+let firstSpaceWave=true;
+function encounter(){
+  const sky=environment(pos()),space=sky.alt>=AIR_TOP;
+  const flank=velocity.lengthSq()>=800**2&&rng()<.5?-1:1;
+  if(space&&!enemies.length&&(firstSpaceWave||rng()<.46)){
+    spawn(true,sky,true,flank);spawn(false,sky,true,flank);
+    message('前方で敵対編隊と中立編隊が接近中');
+  }else if(enemies.length<=3&&new Set(enemies.map(e=>e.team)).size<2){
     const present=faction=>enemies.some(e=>e.team.hostile===faction);
-    if(enemies.length<6){
-      const sky=environment(pos());
-      const hostile=sky.alt>=AIR_TOP&&(present(false)||(!present(true)&&rng()<.72));
-      if(!present(hostile)){
-        const team=spawn(hostile,sky);
-        message((team.fleet?team.fleet.name+'　｜　':'')+(team.hostile?'敵対編隊を探知':'中立編隊が付近を航行中'));
-      }
+    const hostile=space&&(present(false)||(!present(true)&&rng()<.72));
+    if(!present(hostile)){
+      const team=spawn(hostile,sky,false,flank);
+      message((team.fleet?team.fleet.name+'　｜　':'')+(team.hostile?'敵対編隊を探知':'中立編隊が付近を航行中'));
     }
-    waveAt=clock+36+36*rng();
   }
+  if(space)firstSpaceWave=false;
+  waveAt=clock+36+36*rng();
+}
+function ai(dt,from=pos()){
+  if(clock>=waveAt)encounter();
   if(!enemies.length)return;
-  const viewer=environment(pos());
-  for(const team of new Set(enemies.map(e=>e.team)))advancePatrol(team,dt);
+  const viewer=environment(pos()),teams=new Set();
+  // Snapshot ranges before anyone moves. Target choices then stay independent
+  // of team creation order, including the tick on which a ship is lost.
   for(const e of enemies){
-    const {obj,team}=e,delta=pos().clone().sub(obj.position),dist=delta.length(),dir=delta.normalize();
-    const ground=environment(obj.position);
-    obj.userData.full.visible=dist<1250;obj.userData.far.visible=dist>=1250;
-    if(team.hostile&&dist<4720)team.detected=true;
+    const {obj,team}=e;
+    e.distance=pos().distanceTo(obj.position);
+    e.region=environment(obj.position);
+    teams.add(team);
+    if(team.hostile&&e.distance<4720)team.detected=true;
     if(team.detected&&team.since===undefined)team.since=clock;
+  }
+  coordinateSpace(teams);
+  for(const team of teams)advancePatrol(team,dt);
+  for(const e of enemies){
+    if(e.hp<=0)continue;
+    const {obj,team,distance:dist,region:ground}=e;
+    const dir=pos().clone().sub(obj.position).normalize();
+    obj.userData.full.visible=dist<1250;obj.userData.far.visible=dist>=1250;
+    const before=dist<185&&!isParked()?obj.position.clone():null;
     if(ground.alt<AIR_TOP)surfacePilot(e,ground,viewer,dt);
     else orbitPilot(e,dir,dist,dt);
-    patrolFire(e,ground,dist,dir);
+    if(e.rival)duelFire(e);
+    else patrolFire(e,ground,dist,dir);
     patrolWake(e,dist);
-    if(dist<18)hurt(12);
-    if(dist>14500||(!team.detected&&clock>team.expires))e.depart=true;
+    if(before){shipContact(e,from,before);if(crash)return}
+    if(dist>14500||(!team.detected&&!team.engaged&&clock>team.expires))e.depart=true;
   }
 }
 
@@ -491,11 +715,11 @@ function ai(dt){
 // buildings. One small buffer per local craft, filled at fixed time intervals.
 function patrolWake(e,dist){
   const {obj,team}=e;
-  if(!team.fleet)return;
+  if(!team.fleet&&!e.rival){releaseWake(e);return}
   if(!e.wake){
     const geometry=new T.BufferGeometry(),count=22;
     geometry.setAttribute('position',new T.BufferAttribute(new Float32Array(3*count),3));
-    const colors=new Float32Array(4*count),color=new T.Color(team.fleet.trail);
+    const colors=new Float32Array(4*count),color=new T.Color(team.fleet?.trail??(team.raider?0xff415c:0xffbf45));
     for(let i=0;i<count;i++)colors.set([color.r,color.g,color.b,.84*(1-i/(count-1))],4*i);
     geometry.setAttribute('color',new T.BufferAttribute(colors,4));
     const line=new T.Line(geometry,new T.LineBasicMaterial({vertexColors:true,transparent:true,depthWrite:false}));
@@ -503,7 +727,8 @@ function patrolWake(e,dist){
     scene.add(line);e.wake=line;e.recordAt=clock;
   }
   const line=e.wake,geometry=line.geometry,points=geometry.attributes.position;
-  line.visible=dist<4200&&e.speed>40;
+  const limit=team.fleet?4200:7500;
+  line.visible=dist<limit&&e.speed>40;
   if(!line.visible){geometry.setDrawRange(0,0);return}
   if(clock>=e.recordAt){
     e.recordAt=clock+.033;
@@ -512,9 +737,15 @@ function patrolWake(e,dist){
   }
   const exhaustPoint=obj.position.clone().addScaledVector(e.heading,-14);
   points.setXYZ(0,exhaustPoint.x,exhaustPoint.y,exhaustPoint.z);points.needsUpdate=true;
-  line.material.opacity=clamp((4200-dist)/1800)*clamp(.3+e.speed/950+Math.abs(e.bank)*.33);
+  line.material.opacity=clamp((limit-dist)/1800)*clamp(.3+e.speed/950+Math.abs(e.bank)*.33);
   if(obj.userData.full.visible){
     for(const jet of obj.userData.full.userData.jets)jet.scale.z=1.15+e.speed*.009;
+  }
+}
+function retireShip(e){
+  releaseWake(e);
+  for(const pilot of enemies)if(pilot.rival===e){
+    pilot.rival=null;pilot.burst=0;pilot.breakUntil=0;
   }
 }
 function releaseWake(e){
@@ -522,6 +753,34 @@ function releaseWake(e){
   scene.remove(e.wake);e.wake.geometry.dispose();e.wake.material.dispose();e.wake=null;
 }
 
+function encounterReadout(x,y,width,height,mini){
+  const witness=enemies.find(e=>e.hp>0&&e.rival?.hp>0);
+  if(!witness)return;
+  const a=witness.team,b=witness.rival.team;
+  const raiders=a.raider?a:b,patrol=a.raider?b:a;
+  const nearest=Math.min(...enemies.filter(e=>e.team===a||e.team===b).map(e=>e.distance));
+  ctx.fillStyle='#03132bde';ctx.fillRect(x,y,width,height);
+  const mid=x+width/2,gap=mini?6:9,font=mini?10:12;
+  const responding=patrol.counter===raiders;
+  label(responding?'編隊戦':'編隊接近',x+gap,y+(mini?13:16),'#f5fdff',font);
+  label((nearest/1000).toFixed(1)+' km',x+width-gap,y+(mini?13:16),cyan,font,'right');
+  // The three bars on each side keep their slots when a ship is lost.
+  function drawTeam(team,left,caption,color){
+    const members=enemies.filter(e=>e.team===team&&e.hp>0);
+    const bar=(width/2-gap*2-4)/3;
+    label(caption+' '+members.length,left,y+(mini?28:35),color,font);
+    for(const slot of [-1,0,1]){
+      const e=members.find(m=>m.slot===slot);
+      const px=left+(slot+1)*(bar+2),py=y+height-(mini?11:14);
+      ctx.fillStyle='#344457';ctx.fillRect(px,py,bar,5);
+      if(e){
+        ctx.fillStyle=color;ctx.fillRect(px,py,bar*e.hp/e.s.hp,5);
+      }
+    }
+  }
+  drawTeam(raiders,x+gap,'襲撃',red);
+  drawTeam(patrol,mid+gap,patrol.hostile?'敵対':responding?'反撃':'中立',patrol.hostile?red:amber);
+}
 // The HUD keeps faction paint separate from the red/yellow relationship cue.
 function patrolReadout(mini){
   const nose=facing();
@@ -533,10 +792,10 @@ function patrolReadout(mini){
     const score=alignment-range/9400;
     if(range<=6100&&alignment>.35&&score>best){best=score;subject=e}
   }
-  if(!subject)return;
+  const x=9,y=w<540?151:103,width=mini?132:184,height=mini?45:57;
+  if(!subject)return encounterReadout(x,y,width,height,mini);
   const {team,s,load,stage}=subject;
   const hostile=team.hostile,accent=hostile?red:amber;
-  const x=9,y=w<540?151:103,width=mini?132:184,height=mini?45:57;
   ctx.fillStyle='#03132bd9';ctx.fillRect(x,y,width,height);
   ctx.fillStyle=accent;ctx.fillRect(x,y,3,height);
   label((hostile?'敵対':'中立')+'　'+team.fleet.name,x+10,y+(mini?13:16),accent,mini?10:13);
@@ -544,15 +803,16 @@ function patrolReadout(mini){
   label(stage,x+10,y+(mini?39:49),'#85f6ff',mini?10:12);
 }
 function patrolBrief(){
-  const formations=new Set(enemies.filter(e=>e.team.fleet&&e.hp>0).map(e=>e.team));
+  const formations=new Set(enemies.filter(e=>e.hp>0).map(e=>e.team));
   if(!formations.size)return '';
   let result='';
   for(const team of formations){
     const color=team.hostile?red:amber;
-    result+=`<h3 style="color:${color}">${team.planet.name}　${team.fleet.name}　／　${team.hostile?'敵対':'中立'}</h3>`;
+    const callSign=team.fleet?team.planet.name+'　'+team.fleet.name:team.raider?'宇宙　襲撃編隊':'宇宙　航行編隊';
+    result+=`<h3 style="color:${color}">${callSign}　／　${team.hostile?'自機に敵対':'自機には中立'}</h3>`;
     for(const e of enemies.filter(e=>e.team===team&&e.hp>0)){
       const names=e.load.map((id,i)=>parts[i][id].name);
-      result+=`<div class="patrolInfo"><b>${e.slot?'僚機':'隊長機'}　${e.stage}</b>　${names.join(' ・ ')}</div>`;
+      result+=`<div class="patrolInfo"><b>${e.slot?'僚機':'隊長機'}　${e.stage}　${Math.ceil(e.hp/e.s.hp*100)}%</b>　${names.join(' ・ ')}</div>`;
     }
   }
   return '<div class="patrolBrief">'+result+'</div>';

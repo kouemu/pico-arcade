@@ -1,7 +1,7 @@
 'use strict';
 const $=id=>document.getElementById(id), T=THREE, V=(...a)=>new T.Vector3(...a);
 const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v)), rad=Math.PI/180, rng=Math.random;
-const menu=$('menu'), hud=$('hud'), ctx=hud.getContext('2d'), scene=new T.Scene(), cam=new T.PerspectiveCamera(65,1,1,520000);
+const menu=$('menu'), hud=$('hud'), ctx=hud.getContext('2d'), scene=new T.Scene(), cam=new T.PerspectiveCamera(65,1,1,1400000);
 let renderer;
 try{renderer=new T.WebGLRenderer({canvas:$('world'),antialias:true})}
 catch(e){menu.textContent='WebGL 2 を有効にして再読み込みしてください。';throw e}
@@ -17,8 +17,8 @@ function resize(){
 onresize=resize;resize();
 const categories=['機体','主翼','尾翼','コックピット','主砲','エンジン'];
 const parts=[
-  [{name:'Swift',hp:95,hold:24,fuel:1080,speed:165},{name:'Atlas',hp:150,hold:45,fuel:1470,speed:120},{name:'Needle',hp:72,hold:16,fuel:870,speed:218},
-   {name:'Manta',hp:127,hold:31,fuel:1308,speed:142},{name:'Gemini',hp:87,hold:20,fuel:1188,speed:202},{name:'Bison',hp:188,hold:60,fuel:1740,speed:102}],
+  [{name:'Swift',hp:95,hold:120,fuel:1080,speed:165},{name:'Atlas',hp:150,hold:225,fuel:1470,speed:120},{name:'Needle',hp:72,hold:80,fuel:870,speed:218},
+   {name:'Manta',hp:127,hold:155,fuel:1308,speed:142},{name:'Gemini',hp:87,hold:100,fuel:1188,speed:202},{name:'Bison',hp:188,hold:300,fuel:1740,speed:102}],
   [{name:'Delta',hp:28,pitch:49,roll:118,speed:26},{name:'Scythe',hp:15,pitch:62,roll:158,speed:41},{name:'Fort',hp:54,pitch:34,roll:89,speed:10},
    {name:'Raptor',hp:23,pitch:68,roll:141,speed:24},{name:'Gull',hp:41,pitch:43,roll:108,speed:39},{name:'Dart',hp:12,pitch:45,roll:178,speed:54}],
   [{name:'Vector',hp:17,pitch:25,yaw:65},{name:'Twin',hp:11,pitch:34,yaw:86},{name:'Bastion',hp:37,pitch:18,yaw:52},
@@ -39,7 +39,7 @@ const skills={
   '照準拡張':[16,'7秒間、照準補助の範囲を拡大'],'軽減装甲':[16,'9秒間、被害を半減'],'旋回強化':[13,'6秒間、旋回速度を強化'],
   '高出力':[15,'6秒間、主砲の威力を1.6倍'],'斉射':[9,'前方へ7方向同時発射'],'防空パルス':[12,'敵弾を消去し3秒間無効化'],
   '省燃費':[20,'10秒間、燃料を消費しない'],'横滑り抑制':[12,'7秒間、慣性による横滑りを低減'],'緊急上昇':[9,'惑星上空または機体上方へ急上昇'],
-  'バリア':[14,'5秒間ダメージ無効'],'応急修理':[20,'耐久を45回復'],'広域回収':[9,'半径800mの破片を回収'],
+  'バリア':[14,'5秒間ダメージ無効（正面衝突を除く）'],'応急修理':[20,'耐久を45回復'],'広域回収':[9,'半径800mの破片を回収'],
   '連射':[13,'5秒間発射間隔を半減'],'貫通弾':[8,'正面の機体を貫通する強化弾'],'衝撃波':[12,'周囲450mの機体に90ダメージ'],
   '加速':[10,'4秒間推力強化'],'燃料再生':[25,'燃料を150 L回復'],'急制動':[6,'即時停止・スロットル解除']
 };
@@ -69,7 +69,7 @@ if(profile.fuelRevision!==2){
   profile.fuelRevision=2;
   save();
 }
-const litresPerCredit=6;
+const scrapPrice=2,litresPerCredit=6;
 const fuelCost=litres=>Math.ceil(litres/litresPerCredit);
 const materials=new Map(), cube=new T.BoxGeometry(), sphere=new T.IcosahedronGeometry(1,1);
 function mesh(parent,geo,color,pos=V(),size=V(1,1,1),lit=true){
@@ -397,7 +397,7 @@ const nebula=new T.Mesh(new T.SphereGeometry(51000,36,18),new T.ShaderMaterial({
   `
 }));
 nebula.renderOrder=-5;sky.add(nebula);
-sky.scale.setScalar(9);
+sky.scale.setScalar(24);
 const base=new T.Color(0x04091e);
 scene.background=base.clone();scene.fog=new T.FogExp2(base,0);
 const planets=[],solids=[],up=V(0,1,0),forward=V(0,0,-1);
@@ -411,6 +411,7 @@ function relief(p,n){
   const continental=sin(7*x+5*y+sin(z*9))*cos(9*z-5*y+cos(x*5));
   const hills=sin(16*x-11*z+sin(12*y))*cos(13*y+9*z+cos(x*21));
   const erosion=sin(61*y+39*x+sin(26*z))*cos(58*z-21*y);
+  if(p.id>=3)return frontierRelief(p,n,continental,hills,erosion,u,v);
   if(p.id===0){
     const shore=.43*continental+.32*hills+.11*erosion+.095*cos(28*z+21*x+12*y);
     const strait=approach*(1-smooth(abs(u-610*sin(v*.00077)),530,2390));
@@ -463,7 +464,7 @@ function terrainMaterial(p,palette){
     fog:true,side:T.DoubleSide,
     uniforms:{
       ...T.UniformsUtils.clone(T.UniformsLib.fog),
-      ...shadowUniforms,terrain:{value:detail},biome:{value:p.id},time:visualTime,light:{value:sunDir},
+      ...shadowUniforms,terrain:{value:detail},biome:{value:p.biome},time:visualTime,light:{value:sunDir},
       skyTint:{value:p.air},colors:{value:palette.map(c=>new T.Color(c))}
     },
     vertexShader:`
@@ -527,6 +528,34 @@ function terrainMaterial(p,palette){
           paint*=.48+.95*noise+.12*strata;
           emission=colors[0]*(lava+heat)*(.64+.63*grain.b+.07*sin(time*1.7+macro.b*19.));
           emission+=vec3(1.,.51,.019)*pow(lava*grain.b,3.);
+        }else if(biome==3){
+          // Garden valleys with bare rock on steep slopes.
+          float crown=smoothstep(.18,.7,grain.r+.18*fine.b);
+          paint=mix(colors[0],colors[1],smoothstep(.045,.2,e));
+          paint=mix(paint,mix(colors[2],colors[3],crown),smoothstep(.05,.48,e));
+          paint=mix(paint,colors[4],smoothstep(.58,.91,e+slope));
+          paint*=.62+noise*.85;
+        }else if(biome==4){
+          float wind=sin(143.*h+4.5*macro.r+.017*point.z+.4*grain.r);
+          float ripple=sin(.81*point.x+.115*point.y+12.*grain.r);
+          paint=mix(colors[0],colors[1],smoothstep(-.06,.22,e));
+          paint=mix(paint,colors[2],smoothstep(.06,.42,e+.05*wind));
+          paint=mix(paint,colors[3],smoothstep(.34,.8,e+.05*wind));
+          paint=mix(paint,colors[4],smoothstep(.67,.86,e));
+          paint*=.71+noise*.51+.06*wind+.04*ripple*(1.-orbit);
+        }else if(biome==5){
+          float stria=pow(.5+.5*sin(185.*h+macro.b*8.+grain.b*3.),8.);
+          paint=mix(colors[0],colors[1],smoothstep(.0,.25,e));
+          paint=mix(paint,colors[2],smoothstep(.15,.45,e));
+          paint=mix(paint,mix(colors[3],colors[4],noise),smoothstep(.31,.81,e+.2*slope));
+          emission=colors[2]*stria*.38;
+        }else if(biome==6){
+          float seam=1.-smoothstep(.0,.023,abs(h-.363-.023*grain.g));
+          paint=mix(colors[0],colors[1],smoothstep(.0,.19,e));
+          paint=mix(paint,colors[2],smoothstep(.15,.42,e));
+          paint=mix(paint,mix(colors[3],colors[4],noise),smoothstep(.42,.9,e-.26*slope));
+          paint*=.6+.8*noise;
+          emission=vec3(.08,.82,.91)*seam*(.52+.31*noise);
         }else{
           // Fractured blue ice, dark glacial crevasses and windblown snow.
           float crack=1.-smoothstep(.04,.18,grain.g+macro.g*.23);
@@ -556,38 +585,21 @@ function terrainMaterial(p,palette){
     `
   });
 }
-function planet(name,center,r,g,rough,air,palette){
-  const entry=center.clone().negate().normalize(),axis=forward.clone().projectOnPlane(entry).normalize();
-  const p={id:planets.length,name,center,r,g,rough,air:new T.Color(air),entry,forward:axis,east:axis.clone().cross(entry).normalize()};
+const AIR_TOP=18000,HEIGHT_CAP=AIR_TOP/2;
+const coarseDevice=matchMedia('(any-pointer:coarse)').matches;
+const surfaceGrid=worldGrid(coarseDevice?48:71,true);
+const orbitGrid=worldGrid(coarseDevice?11:17,false);
+const spacePoint=xyz=>V(...xyz).multiplyScalar(1000);
+function planet(def,id){
+  const center=spacePoint(def.at),r=def.r*1000;
+  const entry=spacePoint(sectors[def.sector].at).sub(center).normalize();
+  const axis=tangentHeading(forward,entry);
+  const p={...def,id,center,r,air:new T.Color(def.air),entry,forward:axis,east:axis.clone().cross(entry).normalize()};
   planets.push(p);
-  const geo=new T.IcosahedronGeometry(r,matchMedia('(any-pointer:coarse)').matches?48:71),a=geo.attributes.position;
-  const elevation=new Float32Array(a.count);
-  const axisNormal=V();
-  for(let i=0;i<a.count;i++){
-    const n=axisNormal.fromBufferAttribute(a,i).normalize(),v=relief(p,n);
-    elevation[i]=v/rough;n.multiplyScalar(r+v);a.setXYZ(i,n.x,n.y,n.z);
-  }
-  geo.setAttribute('elevation',new T.BufferAttribute(elevation,1));geo.computeVertexNormals();
-  p.mesh=new T.Mesh(geo,terrainMaterial(p,palette));
+  p.high=surfaceGrid(p);p.low=orbitGrid(p);
+  p.mesh=new T.Mesh(p.low,terrainMaterial(p,def.colors));
   p.mesh.position.copy(center);scene.add(p.mesh);
-  // Hash nearby surface triangles for exact radial terrain contact at low altitude.
-  const cells=new Map(),cell=1050,hash=(x,y,z)=>x*10000+y*100+z;
-  for(let i=0;i<a.count;i+=3){
-    const tri=new T.Triangle(...[i,i+1,i+2].map(j=>V().fromBufferAttribute(a,j)));
-    const mid=tri.getMidpoint(V()).setLength(r/cell).floor();
-    const k=hash(mid.x,mid.y,mid.z);
-    if(!cells.has(k))cells.set(k,[]);
-    cells.get(k).push(tri);
-  }
-  p.surface=n=>{
-    const mid=n.clone().multiplyScalar(r/cell).floor();
-    const ray=new T.Ray(V(),n),hit=V();
-    for(let x=-1;x<=1;x++)for(let y=-1;y<=1;y++)for(let z=-1;z<=1;z++){
-      const tris=cells.get(hash(mid.x+x,mid.y+y,mid.z+z));
-      if(tris)for(const t of tris)if(ray.intersectTriangle(t.a,t.b,t.c,false,hit))return hit.length()-r;
-    }
-    return relief(p,n);
-  };
+  if(['LUMEN','TIDAL','CIRRUS'].includes(p.name))p.rings=orbitalRings(p);
   const atm=new T.Mesh(new T.SphereGeometry(r*1.105,96,64),new T.ShaderMaterial({
     uniforms:{tint:{value:p.air},strength:{value:1}},transparent:true,depthWrite:false,blending:T.AdditiveBlending,
     vertexShader:'varying float f;void main(){vec4 a=modelViewMatrix*vec4(position,1.); f=abs(dot(normalize(-a.xyz),normalMatrix*normal));gl_Position=projectionMatrix*a;}',
@@ -608,20 +620,11 @@ function planet(name,center,r,g,rough,air,palette){
   }
   district(gate,0);
 }
-planet('AQUA',V(0,-116000,-172000),36000,14,1690,0x58acfa,[0x073670,0x08a9bc,0xe5d79d,0x219665,0x304551]);
-planet('EMBER',V(-225000,72000,-169000),28800,26,2210,0xff8151,[0xff480d,0x401e29,0x8f3825,0xdd6437,0xfeac52]);
-planet('RIME',V(224000,88000,-182000),30400,6,2430,0x7860dd,[0x192864,0x367cc6,0x75c4ea,0xc5e4ff,0xf4ffff]);
-
-// Eighteen kilometers of atmosphere. The height cap includes roof equipment.
-const AIR_TOP=18000,HEIGHT_CAP=AIR_TOP/2;
-const courseNames=['潮風回廊','紅蓮アーチ','氷晶スラローム'];
-const cultures=[
-  {city:'海上都市',description:'群島の間を縫う海峡と、灯台や吊り橋で結ばれた環状の港。'},
-  {city:'製錬都市',description:'溶岩の流れる峡谷に、製錬炉と鉱石を積み出すクレーンが並ぶ。'},
-  {city:'観測都市',description:'氷河に沿った高低差のある航路。六方向に伸びる結晶塔が目印。'}
-];
+atlas.forEach(planet);
+const courseNames=atlas.map(p=>p.course);
+const cultures=atlas;
 const gateGeo=new T.TorusGeometry(1,.021,6,60);
-const courseColors=[0x58ffef,0xffcf55,0xed8bff];
+const courseColors=atlas.map(p=>p.glow);
 let activeRoute=null,nextGate=0,startTime=0,finishTime=0;
 // A rotating segmented beacon surrounds the current gate. Keep future rings thin.
 function beacon(track,id){
@@ -652,16 +655,7 @@ function createCourse(p,id){
   const gates=[],track=group(scene);
   const course={p,id,track,gates,n,axis,right,name:courseNames[id],beacon:beacon(track,id)};
   p.course=course;
-  const offsets=[
-    [0,0,410,900,240,-720,-990,-260,640,760],
-    [0,0,-500,-890,-360,230,540,640,210,0],
-    [0,0,800,1200,150,-1060,-1270,-90,1130,1650]
-  ][id];
-  const levels=[
-    [910,830,1060,1260,970,900,1360,1250,840,950],
-    [970,1090,1570,2090,1710,930,1220,1880,1530,970],
-    [1030,1230,2020,3020,3790,3230,2680,1800,1200,1140]
-  ][id];
+  const offsets=p.side,levels=p.height;
   function place(distance,side,level){
     const theta=distance/p.r;
     const dir=n.clone().multiplyScalar(Math.cos(theta)).addScaledVector(axis,Math.sin(theta)).addScaledVector(right,side/p.r).normalize();
@@ -684,6 +678,7 @@ function createCourse(p,id){
   track.visible=false;
 }
 planets.forEach(createCourse);
+planets.forEach(buildLandingPad);
 function blockedByCourse(p,center){
   const here=center.clone().sub(p.center).normalize();
   const probe=V();
@@ -700,7 +695,7 @@ function upright(normal,axis){
   return new T.Quaternion().setFromRotationMatrix(new T.Matrix4().lookAt(V(),tangent,normal));
 }
 function courseArchitecture(p,pt,emit){
-  const route=p.course,style=route.id;
+  const route=p.course,style=p.arch;
   for(const [i,gate] of route.gates.entries()){
     const {pos,dir,lateral,normal}=gate;
     if(pos.distanceToSquared(pt)>13300**2)continue;
@@ -1117,7 +1112,8 @@ function urbanize(pt){
   town.visible=alt<AIR_TOP+5000;
   if(!town.visible){districtCache.clear();return}
   prepareShadows(p,pt);
-  const m=new T.Matrix4(),style=p.id;
+  styleDistrict(p);
+  const m=new T.Matrix4(),style=p.arch;
   const nextCache=new Map();
   let entries;
   function put(...args){
@@ -1159,7 +1155,8 @@ function urbanize(pt){
     entries=[];nextCache.set(site,entries);
     let state=7919+id*6517;
     const next=()=>{state=state*16807%2147483647;return state/2147483647};
-    neighborhoods[style](site,build,next);
+    if(p.id<3)neighborhoods[style](site,build,next);
+    else frontierCity(p,site,build,next);
     function build(x,z){
       const n=origin.clone().addScaledVector(east,x).addScaledVector(north,z).sub(p.center).normalize();
       const center=p.center.clone().addScaledVector(n,p.r+p.surface(n));
@@ -1227,12 +1224,21 @@ for(const [mat,list] of portParts){
   port.add(batch);
 }
 portParts.clear();
+const stations=buildStations(port);
 const rockGroup=group(scene),rocks=new T.DodecahedronGeometry(1,0);
-for(let i=0;i<155;i++){
-  const pos=i<32?direction().multiplyScalar(2850+rand()*21300):V(rand()*515000-257500,rand()*242000-135000,-rand()*231000);
+for(let i=0;i<144;i++){
+  // Spread the obstacle budget over all three sectors. Keep the
+  // approach to each station and the first straight flight clear.
+  const station=stations[i%3];
+  const pos=i<51?direction().multiplyScalar(4500+rand()*24500).add(station.center):
+    V(rand()*894000-447000,rand()*411000-200000,rand()*546000-196000);
   if(i===0)pos.set(-440,240,-5180);
   if(i===1)pos.set(980,-220,-7480);
-  if(planets.some(p=>pos.distanceTo(p.center)<p.r+AIR_TOP)||(i>1&&Math.hypot(pos.x,pos.y)<1100))continue;
+  if(planets.some(p=>pos.distanceTo(p.center)<p.r+AIR_TOP+1200))continue;
+  if(i>1&&stations.some(s=>{
+    const d=pos.clone().sub(s.center);
+    return d.lengthSq()<4400**2||d.projectOnPlane(s.exit).lengthSq()<1530**2;
+  }))continue;
   const r=i===0?68:i===1?175:55+rand()**2*(i<32?225:490),junk=i%3===0;
   const m=mesh(rockGroup,junk?cube:rocks,junk?0x8394ab:0x796981,pos,V(r,r*(junk?.36:.86),r*.78));
   m.rotation.set(rand()*3,rand()*3,rand()*3);
@@ -1266,7 +1272,9 @@ function environment(pos){
     if(d<alt){alt=d;p=b}
   }
   const n=pos.clone().sub(p.center).normalize(),air=1-T.MathUtils.smoothstep(alt,1400,AIR_TOP);
-  return {p,n,alt,clearance:alt-(alt<2400?p.surface(n):relief(p,n)),air,gravity:p.g*air};
+  const deck=deckHeight(p,pos);
+  const clearance=deck??alt-(alt<p.rough*1.65+200?p.surface(n):relief(p,n));
+  return {p,n,alt,clearance,air,gravity:p.g*air};
 }
 function atmosphere(){
   const {air,p,n}=environment(cam.position);
@@ -1274,7 +1282,7 @@ function atmosphere(){
   horizon.position.copy(cam.position);
   horizon.material.uniforms.density.value=air;
   horizon.material.uniforms.zenith.value.copy(p.air);
-  horizon.material.uniforms.climate.value=p.id;
+  horizon.material.uniforms.climate.value=p.biome;
   horizon.material.uniforms.normalUp.value.copy(n);
   scene.background.copy(base).lerp(p.air,air);scene.fog.color.copy(scene.background).lerp(new T.Color(0xfffaf2),.52*air);scene.fog.density=.000163*air;
   sky.position.copy(cam.position);sky.visible=air<.999;stardust.material.opacity=1-air;
@@ -1283,6 +1291,13 @@ function atmosphere(){
     b.atm.material.uniforms.strength.value=1-air;
     b.mesh.visible=air<.1||b===p;
     b.atm.visible=air<.98;
+    // Render just the nearby world at terrain resolution.
+    const near=b===p&&cam.position.distanceToSquared(p.center)<(p.r+90000)**2;
+    b.mesh.geometry=near?b.high:b.low;
+    if(b.rings){
+      b.rings.visible=air<.85;
+      b.rings.material.uniforms.strength.value=.72*(1-air);
+    }
   }
 }
 
@@ -1298,22 +1313,26 @@ function tone(freq,end,duration,volume=.035){
   o.connect(a).connect(audio.destination);o.start();o.stop(t+duration);
 }
 function message(s){notice=s;until=clock+2.6}
-function hurt(d){
-  if(effect['バリア']>clock||clock-hitAt<.7)return;
+function hurt(d,scrape=false){
+  if(crash||effect['バリア']>clock||clock-hitAt<.7)return false;
   if(effect['軽減装甲']>clock)d=Math.ceil(d*.5);
-  shake=1;profile.hp=Math.max(0,profile.hp-d);hitAt=clock;tone(135,24,.36,.17);
+  shake=scrape?.22:1;profile.hp=Math.max(0,profile.hp-d);hitAt=clock;tone(135,24,.36,.17);
+  if(!scrape)controlHit(d);
+  return true;
 }
 function use(i){
   const k=profile.slots[i];
-  if(cool[k]>clock)return;
+  if(cool[k]>clock||crash||landing.mode==='lift')return;
+  if(isParked()&&['加速','急制動','緊急上昇'].includes(k)){message('離陸後に使用できます');return}
+  if(onApproach()&&['加速','急制動','緊急上昇'].includes(k))cancelApproach();
   cool[k]=clock+skills[k][0];message(k);tone(370,990,.32);
   switch(k){
     case '照準拡張':case '横滑り抑制':effect[k]=clock+7;break;
     case '軽減装甲':effect[k]=clock+9;break;
     case '旋回強化':case '高出力':effect[k]=clock+6;break;
     case '省燃費':effect[k]=clock+10;break;
-    case '斉射':shoot(player,spec,false,null,true);break;
-    case '防空パルス':effect[k]=clock+3;for(const s of shots)if(!s.mine)s.life=0;break;
+    case '斉射':shoot(player,spec,{salvo:true});break;
+    case '防空パルス':effect[k]=clock+3;for(const s of shots)if(!s.mine&&!s.targetTeam)s.life=0;break;
     case '緊急上昇':{
       const env=environment(pos());
       fall.copy(env.air>.01?env.n:up.clone().applyQuaternion(player.quaternion)).multiplyScalar(580);break;
@@ -1323,7 +1342,7 @@ function use(i){
     case '応急修理':profile.hp=Math.min(spec.hp,profile.hp+45);break;
     case '燃料再生':profile.fuel=Math.min(spec.fuel,profile.fuel+150);break;
     case '急制動':speed=throttle=0;fall.setScalar(0);velocity.setScalar(0);break;
-    case '貫通弾':shoot(player,spec,true);break;
+    case '貫通弾':shoot(player,spec,{pierce:true});break;
     case '衝撃波':for(const e of enemies)if(e.obj.position.distanceTo(pos())<450)strike(e,90);break;
     case '広域回収':effect[k]=clock+1;break;
   }
@@ -1424,49 +1443,60 @@ function clearMotion(){
   bank=shake=zoom=cruise=0;
 }
 function fly(dt){
-  const key=k=>+!!keys[k],a=(key('KeyS')-key('KeyW')),b=key('KeyA')-key('KeyD'),c=key('KeyQ')-key('KeyE');
-  const env=environment(pos());
+  const key=k=>+!!keys[k],a=key('KeyS')-key('KeyW'),b=key('KeyA')-key('KeyD'),c=key('KeyQ')-key('KeyE');
+  const env=environment(pos()),old=pos().clone(),damp=T.MathUtils.damp;
   urbanize(pos());
-  const damp=T.MathUtils.damp;
-  // Body rates ramp into a turn and gently settle after key release.
-  angular.lerp(V(a*spec.pitch,b*spec.yaw,c*spec.roll).multiplyScalar(effect['旋回強化']>clock?1.4:1),1-Math.exp(-dt*(assist?22:10)));
-  player.rotateX(angular.x*rad*dt);player.rotateY(angular.y*rad*dt);player.rotateZ(angular.z*rad*dt);
-  player.quaternion.normalize();
-  bank=damp(bank,angular.y*rad*.29,5.6,dt);
-  throttle=clamp(throttle+(key('ArrowUp')-key('ArrowDown'))*.73*dt);
   const boost=effect['加速']>clock;
-  if(profile.fuel<=0){throttle=0;assist=false}
-  if(!(effect['省燃費']>clock))profile.fuel=Math.max(0,profile.fuel-dt*throttle*(.19+.38*throttle)/(1+cruise*.95)*(boost?1.65:1));
-  const straight=1-T.MathUtils.smoothstep(angular.length(),3,40);
-  const drive=T.MathUtils.smoothstep(throttle,.86,1)*straight*T.MathUtils.smoothstep(env.alt,AIR_TOP*.59,AIR_TOP+5800);
-  cruise=damp(cruise,drive,drive>cruise?.72:2.7,dt);
-  const target=spec.speed*throttle*(1+cruise*4.1)*(boost?1.55:1);
-  const nose=facing(),axial=velocity.dot(nose);
-  // Retain world-space momentum independently of nose orientation.
-  const response=assist?2.4:target>axial?1.32:key('ArrowDown')?1.22:.54+.6*env.air;
-  const next=damp(axial,target,response,dt);
-  velocity.addScaledVector(nose,-axial).multiplyScalar(Math.exp(-dt*(assist?4.3:effect['横滑り抑制']>clock?9:2.1+1.15*env.air)));
-  velocity.addScaledVector(nose,next);
-  fall.addScaledVector(env.n,-env.gravity*dt).multiplyScalar(Math.exp(-(.26+throttle*.66)*dt));
-  const old=pos().clone();
-  pos().addScaledVector(velocity,dt).addScaledVector(fall,dt);
-  speed=velocity.length();
-  const ground=environment(pos()),normal=obstacle(pos(),8);
-  if(ground.clearance<16||normal){
-    const n=normal||ground.n;
-    if(normal)pos().copy(old).addScaledVector(n,9);
-    else pos().addScaledVector(n,19-ground.clearance);
-    hurt(7+Math.round(Math.min(speed,1600)*.026));
-    velocity.reflect(n).multiplyScalar(.31);speed=velocity.length();fall.copy(n).multiplyScalar(47);
-    message(normal?'障害物に接触':'地表に接触 ｜ 機首を上げてください');
+  if(profile.fuel<=0){
+    throttle=0;assist=false;
+    if(onApproach())cancelApproach();
+    if(landing.mode==='lift')landing.mode='free';
   }
-  for(const j of player.userData.jets)j.scale.z=(.35+throttle*2.8+cruise*1.5)*(boost?1.65:1)*(1+rng()*.13);
+  if(landing.mode==='free'){
+    steerBody(dt,a,b,c);
+    bank=damp(bank,angular.y*rad*.29,5.6,dt);
+    if(profile.fuel>0)throttle=clamp(throttle+(key('ArrowUp')-key('ArrowDown'))*.73*dt);
+    const straight=1-T.MathUtils.smoothstep(angular.length(),3,40);
+    const drive=T.MathUtils.smoothstep(throttle,.86,1)*straight*T.MathUtils.smoothstep(env.alt,AIR_TOP*.59,AIR_TOP+5800);
+    cruise=damp(cruise,drive,drive>cruise?.72:2.7,dt);
+    const target=spec.speed*throttle*(1+cruise*4.1)*(boost?1.55:1);
+    const nose=facing(),axial=velocity.dot(nose);
+    // Retain world-space momentum independently of nose orientation.
+    // Holding the brake at a low throttle engages the landing thrusters.
+    const braking=key('ArrowDown')&&throttle<.2&&env.clearance<1300&&profile.fuel>0;
+    const brake=braking?T.MathUtils.lerp(4.2,1.22,T.MathUtils.smoothstep(speed,155,280)):1.22;
+    const response=assist?2.4:target>axial?1.32:key('ArrowDown')?brake:.54+.6*env.air;
+    const next=damp(axial,target,response,dt);
+    velocity.addScaledVector(nose,-axial).multiplyScalar(Math.exp(-dt*(assist?4.3:effect['横滑り抑制']>clock?9:2.1+1.15*env.air)));
+    velocity.addScaledVector(nose,next);
+    // Keep each world's gravity, with slightly less automatic compensation.
+    const drag=(.26+throttle*.66)*T.MathUtils.lerp(1,GRAVITY_DRAG,env.air);
+    fall.addScaledVector(env.n,-env.gravity*dt).multiplyScalar(Math.exp(-drag*dt));
+    descentBrake(env,dt);
+  }else{
+    cruise=damp(cruise,0,4,dt);assistedMotion(env,dt);
+  }
+  if(!(effect['省燃費']>clock))profile.fuel=Math.max(0,profile.fuel-dt*throttle*(.19+.38*throttle)/(1+cruise*.95)*(boost?1.65:1));
+  if(!isParked())flySegment(dt,env);
+  if(crash)return;
+  speed=velocity.length();
+  const parked=isParked(),extend=parked||((onApproach()||speed<145)&&env.clearance<175&&landing.mode!=='lift');
+  landing.gear=damp(landing.gear,extend?1:0,6,dt);
+  landing.view=damp(landing.view,parked?1:0,parked?2:3.6,dt);
+  // Lift the view over the fuselage during descent to keep the ground
+  // visible. Ease back towards the horizon just before the gear settles.
+  const look=onApproach()?.19+.96*T.MathUtils.smoothstep(env.clearance,17,115):0;
+  landing.look=damp(landing.look,look,4,dt);
+  for(const j of player.userData.jets){
+    j.visible=!parked;
+    j.scale.z=(.35+throttle*2.8+cruise*1.5)*(boost?1.65:1)*(1+rng()*.13);
+  }
   chase.slerp(player.quaternion,1-Math.exp(-dt*10.5));
   zoom=damp(zoom,clamp(speed/spec.speed,0,1.5),3,dt);
   shake=damp(shake,0,8,dt);
   addTrail(env.air,dt);
   trackProgress(old);
-  if(keys.Space&&clock>=fireAt){
+  if(!parked&&keys.Space&&clock>=fireAt){
     shoot(player,spec);fireAt=clock+spec.interval*(effect['連射']>clock?.5:1);
   }
 }
@@ -1486,7 +1516,7 @@ function formationShip(load,tint,paint){
   full.visible=false;ship.userData={full,far};
   return ship;
 }
-function shoot(obj,s,pierce=false,dir=null,salvo=false){
+function shoot(obj,s,{pierce=false,salvo=false,dir=null,source=null,target:rival=null}={}){
   const mine=obj===player,origin=obj.position.clone();
   // Cruise can exceed the original bolt speed. Retain the ship's forward velocity.
   const v=mine?4650+Math.max(0,velocity.dot(facing())):2160;
@@ -1508,32 +1538,59 @@ function shoot(obj,s,pierce=false,dir=null,salvo=false){
       aim=d.addScaledVector(target.vel,d.length()/v).normalize();
     }
     tone(s.damage*6+420,72,.14);
+  }else if(rival){
+    const diff=rival.obj.position.clone().sub(origin);
+    const lead=diff.clone().addScaledVector(rival.vel,diff.length()/v);
+    aim=diff.addScaledVector(rival.vel,lead.length()/v).normalize();
   }else aim=aim.clone().addScaledVector(facing(),speed/v*.69).normalize();
+  // Keep the two teams on the bolt until impact. A late hit after a change
+  // of target or the shooter's destruction still has the right owner.
+  const targetTeam=rival?.team??null;
+  const color=mine?(pierce?0xffbf42:0x54faff):rival&&!source.raider?0xffc445:0xff435e;
+  const damage=pierce?160:mine?Math.round(s.damage*(effect['高出力']>clock?1.6:1)):
+    Math.ceil(s.damage*(rival?.43:.29));
   const angles=salvo?[-.18,-.12,-.06,0,.06,.12,.18]:pierce?[0]:s.gun==='スプレー'?[-.042,0,.042]:s.gun==='ツイン'?[0,0]:[0];
   angles.forEach((angle,index)=>{
     const d=aim.clone().applyAxisAngle(up.clone().applyQuaternion(obj.quaternion),angle);
-    const m=mesh(scene,cube,mine?(pierce?0xffbf42:0x54faff):0xff435e,origin,V(pierce?4:1.35,1.35,44),false);
+    const m=mesh(scene,cube,color,origin,rival?V(4.5,4.5,89):V(pierce?4:1.35,1.35,44),false);
     if(angles.length===2)m.position.addScaledVector(V(1,0,0).applyQuaternion(obj.quaternion),index?4:-4);
-    m.quaternion.setFromUnitVectors(forward,d);halo(m,mine?0x34cfff:0xff4828,0,0,0,.8);
-    shots.push({m,mine,d,v,pierce,hit:new Set(),life:mine?1.17:1.65,damage:pierce?160:mine?Math.round(s.damage*(effect['高出力']>clock?1.6:1)):Math.ceil(s.damage*.29)});
+    m.quaternion.setFromUnitVectors(forward,d);
+    halo(m,mine?0x34cfff:color,0,0,0,rival?4:.8);
+    shots.push({m,mine,source,targetTeam,d,v,pierce,hit:new Set(),life:mine?1.17:1.65,damage});
   });
 }
-function strike(e,d){
-  if(e.hp<=0)return;
-  if(!e.team.hostile)message('中立編隊が敵対に転じました');
-  e.team.hostile=e.team.detected=true;e.hp-=d;tone(230,120,.09);
+function strike(e,d,source=null){
+  const team=e.team;
+  if(e.hp<=0||team===source)return;
+  if(!source){
+    if(!team.hostile)message('中立編隊が自機に敵対しました');
+    team.hostile=team.detected=true;
+    team.focusUntil=clock+5;
+    tone(230,120,.09);
+  }else if(!team.raider&&team.counter!==source){
+    team.counter=source;
+    if(!team.hostile)message('中立編隊が反撃を開始');
+  }
+  e.hp-=d;
   flash(e.obj.position,e.hp<=0?142:42,e.hp<=0?0xff8227:0xffda78);
   if(e.hp>0)return;
-  profile.kills++;tone(110,21,.65,.22);message('撃墜 ＋1 ｜ 緑の破片に接近して回収');
+  if(!source){
+    profile.kills++;
+    message('撃墜 ＋1 ｜ 緑の破片に接近して回収');
+  }else if(!enemies.some(other=>other.team===team&&other.hp>0)){
+    message((team.raider?'襲撃編隊':'航行編隊')+'が全滅　｜　スクラップ回収可能');
+  }
+  tone(110,21,.65,source?clamp(135/e.obj.position.distanceTo(pos()),.008,.13):.22);
   e.obj.remove(e.obj.userData.far);
   e.obj.userData.full.visible=true;
   e.obj.updateMatrixWorld();
+  const wreck=e.obj.position.clone();
   const chunks=[];e.obj.traverse(m=>{if(m.isMesh&&m.geometry!==plume)chunks.push(m)});
   chunks.forEach((m,i)=>{
     scene.attach(m);
     const vel=V(rng()-.5,rng()-.5,rng()-.5).multiplyScalar(110);
     if(i%5===0){
-      halo(m,0x29ff9b,0,0,0,6);scraps.push({m,vel,life:135});
+      halo(m,0x29ff9b,0,0,0,6);scraps.push({m,vel,wreck,life:135});
     }else{
       m.material=sparkMat;
       sparks.push({m,vel,life:.6+rng()});
@@ -1542,7 +1599,7 @@ function strike(e,d){
 }
 function updateObjects(dt){
   for(const s of shots){
-    if(!s.mine&&effect['防空パルス']>clock){s.life=0;continue}
+    if(!s.mine&&!s.targetTeam&&effect['防空パルス']>clock){s.life=0;continue}
     s.life-=dt;
     const previous=s.m.position.clone(),pt=s.m.position.addScaledVector(s.d,s.v*dt);
     const line=new T.Line3(previous,pt),nearest=V();
@@ -1553,9 +1610,12 @@ function updateObjects(dt){
       if(s.mine)damageRock(rock,s.damage);
       s.life=0;continue;
     }
-    if(s.mine){
-      for(const e of enemies)if(!s.hit.has(e)&&e.hp>0&&line.closestPointToPoint(e.obj.position,true,nearest).distanceToSquared(e.obj.position)<46**2){
-        strike(e,s.damage);s.hit.add(e);if(!s.pierce){s.life=0;break}
+    if(s.mine||s.targetTeam){
+      for(const e of enemies){
+        if(e.hp<=0||s.hit.has(e)||(s.targetTeam&&e.team!==s.targetTeam))continue;
+        if(line.closestPointToPoint(e.obj.position,true,nearest).distanceToSquared(e.obj.position)>=46**2)continue;
+        strike(e,s.damage,s.source);s.hit.add(e);
+        if(!s.pierce){s.life=0;break}
       }
     }else if(pt.distanceTo(pos())<23){hurt(s.damage);s.life=0}
   }
@@ -1567,48 +1627,13 @@ function updateObjects(dt){
     }
   }
   for(const a of [shots,sparks,scraps,enemies])for(let i=a.length-1;i>=0;i--){
-    const o=a[i];if(o.life<=0||o.hp<=0||o.depart){if(a===enemies)releaseWake(o);scene.remove(o.m||o.obj);a.splice(i,1)}
+    const o=a[i];if(o.life<=0||o.hp<=0||o.depart){if(a===enemies)retireShip(o);scene.remove(o.m||o.obj);a.splice(i,1)}
   }
 }
 
-const places=[{name:'NEXUS',center:port.position,r:0},...planets];
+const places=[stations[0],...planets,...stations.slice(1)];
+let activeBase=savedBase(),courseSector=activeBase.sector;
 let assist=false,category=0,choice=0,saveAt=0;
-function guide(dt){
-  const target=places[nav],delta=target.center.clone().sub(pos()),dist=delta.length()-target.r;
-  const turnRate=Math.min(spec.pitch,spec.yaw);
-  const lead=clamp((spec.speed/turnRate-16.3)*21,0,490);
-  if(target.r&&dist<4000&&dist<Math.max(1080,target.surface(delta.clone().normalize().negate())+1090)+lead){
-    const normal=delta.clone().negate().normalize();
-    const heading=forward.clone().projectOnPlane(normal);
-    if(heading.lengthSq()<.01)heading.copy(up).projectOnPlane(normal);
-    heading.normalize().addScaledVector(normal,target.g/192).normalize();
-    const basis=new T.Matrix4().lookAt(V(),heading,normal);
-    const turn=new T.Quaternion().setFromRotationMatrix(basis);
-    throttle=.37;
-    player.quaternion.rotateTowards(turn,dt*rad*Math.min(spec.pitch,spec.yaw));
-    if(player.quaternion.angleTo(turn)<.02){
-      assist=false;message('大気圏内 ｜ 水平飛行・手動操縦に移行');
-    }
-    return;
-  }
-  let aim=delta.normalize();
-  // Skirt planetary bodies on the way to the selected destination.
-  for(const p of planets)if(p!==target){
-    const from=p.center.clone().sub(pos()),along=from.dot(aim);
-    if(along>0&&along<dist&&from.clone().addScaledVector(aim,-along).length()<p.r+2100){
-      let tangent=aim.clone().projectOnPlane(from).normalize();
-      if(tangent.length()<.1)tangent=V(1,0,0).projectOnPlane(from).normalize();
-      aim=tangent.addScaledVector(from.normalize(),-.27).normalize();
-    }
-  }
-  for(const s of solids)if(s.r){
-    const d=s.pos.clone().sub(pos()),t=d.dot(aim);
-    if(t>0&&t<1950&&d.addScaledVector(aim,-t).length()<s.r+145){aim.addScaledVector(d.normalize(),-.84).normalize();break}
-  }
-  const q=new T.Quaternion().setFromUnitVectors(facing(),aim).multiply(player.quaternion);
-  player.quaternion.rotateTowards(q,dt*rad*Math.min(spec.pitch,spec.yaw));
-  throttle=facing().dot(aim)>.88?clamp(dist/4800,.36,1):0;
-}
 function label(str,x,y,color='#f4fcff',size=13,align='left'){
   ctx.font='bold '+size+'px Consolas,monospace';ctx.textAlign=align;ctx.fillStyle=color;
   ctx.shadowColor='#010a23';ctx.shadowBlur=5;ctx.fillText(str,x,y);ctx.shadowBlur=0;
@@ -1664,38 +1689,7 @@ function slipstream(){
   }
   ctx.restore();
 }
-function drawHud(){
-  slipstream();
-  const env=environment(pos()),mini=w<690||h<490,touch=matchMedia('(any-pointer:coarse)').matches;
-  const width=mini?112:164,fs=mini?11:14;
-  ctx.fillStyle='#041329a6';ctx.fillRect(9,9,width+20,88);
-  function gauge(name,v,max,y,c,decimals=0){
-    label(name+' '+v.toFixed(decimals)+'/'+max+(decimals?' L':''),18,y,c,fs);
-    ctx.fillStyle='#385069';ctx.fillRect(18,y+5,width,4);ctx.fillStyle=c;ctx.fillRect(18,y+5,width*v/max,4);
-  }
-  gauge('耐久',profile.hp,spec.hp,27,profile.hp<40?red:cyan);
-  gauge('燃料',profile.fuel,spec.fuel,55,profile.fuel<spec.fuel*.2?red:amber,2);
-  label('積載 '+profile.cargo+'/'+spec.hold,18,88,green,fs);
-  patrolReadout(mini);
-  const center=w<480?w*.55:w/2;
-  ctx.fillStyle='#04132988';
-  ctx.fillRect(center-(mini?44:68),10,mini?88:136,41);
-  label(env.alt<AIR_TOP?env.p.name+'  '+(env.gravity/9.81).toFixed(2)+' G':'DEEP SPACE',center,26,cyan,fs,'center');
-  label(env.alt<AIR_TOP?'対地 '+Math.round(env.clearance)+' m':'撃墜 '+profile.kills,center,45,'white',fs,'center');
-  const n=places[nav],d=pos().distanceTo(n.center)-n.r;
-  marker(n.center,'',cyan,11,true);
-  courseHUD(env,mini);
-  label((assist?'AUTO ':'')+n.name+' '+(d/1000).toFixed(2)+'km',w-14,71,cyan,fs,'right');
-  for(const rock of solids){
-    const delta=rock.pos.clone().sub(pos()),distance=delta.length();
-    if(distance<5400&&delta.normalize().dot(facing())>.955)
-      marker(rock.pos,(rock.junk?'DEBRIS ':'ROCK ')+Math.ceil(rock.hp/rock.max*100)+'%',rock.junk?green:'#ffe6bb',clamp(h*rock.r/distance*.7,6,45));
-  }
-  for(const e of enemies){
-    const dist=pos().distanceTo(e.obj.position),hostile=e.team.hostile;
-    marker(e.obj.position,dist<3100?Math.round(dist)+'m '+Math.ceil(e.hp/e.s.hp*100)+'%':'',hostile?red:amber,clamp(11500/dist,7,25),hostile&&e.team.detected);
-  }
-  for(const s of scraps)if(s.m.position.distanceTo(pos())<2300)marker(s.m.position,'',green,4);
+function drawSight(env){
   const aimPoint=pos().clone().addScaledVector(facing(),2200).project(cam);
   const x=w*(1+aimPoint.x)/2,y=h*(1-aimPoint.y)/2;
   if(speed>80){
@@ -1725,12 +1719,65 @@ function drawHud(){
   ctx.strokeStyle=effect['バリア']>clock?green:cyan;ctx.lineWidth=2;ctx.beginPath();
   for(let i=0;i<4;i++)ctx.arc(x,y,21,i*1.571+.28,i*1.571+1.29);
   ctx.stroke();ctx.fillStyle='white';ctx.fillRect(x-2,y-2,4,4);
+}
+function drawHud(){
+  slipstream();
+  const env=environment(pos()),mini=w<690||h<490,touch=matchMedia('(any-pointer:coarse)').matches;
+  landingButton(env,touch);
+  if(crash){crashHud();return}
+  const width=mini?112:164,fs=mini?11:14;
+  ctx.fillStyle='#041329a6';ctx.fillRect(9,9,width+20,88);
+  function gauge(name,v,max,y,c,decimals=0){
+    label(name+' '+v.toFixed(decimals)+'/'+max+(decimals?' L':''),18,y,c,fs);
+    ctx.fillStyle='#385069';ctx.fillRect(18,y+5,width,4);ctx.fillStyle=c;ctx.fillRect(18,y+5,width*v/max,4);
+  }
+  gauge('耐久',profile.hp,spec.hp,27,profile.hp<40?red:cyan);
+  gauge('燃料',profile.fuel,spec.fuel,55,profile.fuel<spec.fuel*.2?red:amber,2);
+  label('積載 '+profile.cargo+'/'+spec.hold,18,88,green,fs);
+  patrolReadout(mini);
+  const center=w<380?Math.max(185,w/2):w/2;
+  ctx.fillStyle='#04132988';
+  ctx.fillRect(center-(mini?44:68),10,mini?88:136,41);
+  label(env.alt<AIR_TOP?env.p.name+'  '+(env.gravity/9.81).toFixed(2)+' G':'DEEP SPACE',center,26,cyan,fs,'center');
+  label(isParked()?'接地  0 m/s':env.alt<AIR_TOP?'対地 '+Math.round(env.clearance)+' m':'撃墜 '+profile.kills,center,45,'white',fs,'center');
+  if(isParked()){parkedHud(env,mini,touch);return}
+  const n=places[nav],d=pos().distanceTo(destination(n));
+  for(const s of stations){
+    const range=pos().distanceTo(s.center);
+    if(s!==n&&range<36000)marker(s.center,s.name+' '+(range/1000).toFixed(1)+' km',cyan,9);
+  }
+  if(!onApproach()){
+    if(assist||!n.pad||d>PAD_RANGE)marker(assist&&itinerary?itinerary.legs[itinerary.index].point:destination(n),'',cyan,11,true);
+    courseHUD(env,mini);
+  }
+  landingBeacon(env,mini);
+  label((assist?'AUTO ':'')+n.name+' '+(d/1000).toFixed(2)+'km',w-14,71,cyan,fs,'right');
+  for(const rock of solids){
+    const delta=rock.pos.clone().sub(pos()),distance=delta.length();
+    if(distance<5400&&delta.normalize().dot(facing())>.955)
+      marker(rock.pos,(rock.junk?'DEBRIS ':'ROCK ')+Math.ceil(rock.hp/rock.max*100)+'%',rock.junk?green:'#ffe6bb',clamp(h*rock.r/distance*.7,6,45));
+  }
+  for(const e of enemies){
+    const dist=pos().distanceTo(e.obj.position),hostile=e.team.hostile;
+    const detail=dist<(e.rival?1400:3100);
+    marker(e.obj.position,detail?Math.round(dist)+'m '+Math.ceil(e.hp/e.s.hp*100)+'%':'',hostile?red:amber,clamp(11500/dist,7,25),hostile&&e.team.detected&&!e.rival);
+  }
+  // Pieces from a wreck stay together in the array. One distant marker
+  // expands into individual fragments once the pilot is close enough.
+  let marked=null;
+  for(const s of scraps){
+    const range=s.wreck.distanceTo(pos());
+    if(range>2300)continue;
+    if(range<280)marker(s.m.position,'',green,4);
+    else if(s.wreck!==marked){marked=s.wreck;marker(s.wreck,'',green,7)}
+  }
+  if(!onApproach()&&landing.look<.1)drawSight(env);
   if(hitAt+.36>clock){ctx.strokeStyle=red;ctx.lineWidth=12;ctx.strokeRect(0,0,w,h)}
   const leftPad=$('touch').firstElementChild;
   let low=h-40;
   if(touch){
     const rect=leftPad.getBoundingClientRect();
-    if(rect.right>w/2-(mini?110:150))low=Math.min(low,rect.top-42);
+    if(rect.right>w/2-(mini?90:128))low=Math.min(low,rect.top-42);
   }
   const mid=w/2;
   drawThrottle(mid,low,mini,touch);
@@ -1739,8 +1786,7 @@ function drawHud(){
     label(spec.gun+'  [SPACE]',18,h-22,amber);
     label(w>970?'[N] 目的地  [G] 自動航行  [Esc] メニュー':'[N] 目的地  [G] 自動航行',w-18,h-22,'white',13,'right');
   }
-  const warning=profile.fuel<=0?'燃料切れ ｜ メニューから救援要請':env.clearance<110?'低高度注意':clock<until?notice:'';
-  if(warning)label(warning,mid,Math.max(w<540?136:101,h*.162),amber,fs,'center');
+  pilotAlert(env,mini);
 }
 function screen(id,html){
   resetTouches();mode=id;engineSound();keys={};menu.hidden=id==='flight';$('flight').hidden=!menu.hidden;
@@ -1748,13 +1794,14 @@ function screen(id,html){
   ctx.clearRect(0,0,w,h);
 }
 function title(){
+  activeBase=savedBase();
   player.position.set(0,0,0);
-  screen('title',`<section><small>◢　PICO ARCADE　 /　 FLIGHT 03</small>
+  screen('title',`<section><small>◢　PICO ARCADE　 /　 FLIGHT 05</small>
     <h1>ORBIT<br><em>BREAK</em></h1>
-    <p>大気圏を越え、三つの惑星を翔けろ。<br>敵編隊を撃破し、スクラップで愛機を強化しよう。</p>
+    <p>大気圏を越え、12の惑星を翔けろ。<br>敵編隊を撃破し、スクラップで愛機を強化しよう。</p>
     <div class="row"><button class="primary" id="start">出撃　▶</button>
-    <button id="hangar">コロニー</button><button id="help">操作方法</button></div>
-    <p><small>NEXUS　 /　 ${profile.credits} CR　 /　 ${profile.kills} KILLS</small></p></section>`);
+    <button id="hangar">格納庫</button><button id="help">操作方法</button></div>
+    <p><small>${baseName(activeBase)}　 /　 ${profile.credits} CR　 /　 ${profile.kills} KILLS</small></p></section>`);
   $('start').onclick=launch;$('hangar').onclick=()=>dock();$('help').onclick=()=>help(true);
 }
 let engineNoise,noiseFilter;
@@ -1779,22 +1826,22 @@ function engineSound(){
   noiseFilter.frequency.setTargetAtTime(95+throttle*220+power*152+cruise*192,audio.currentTime,.16);
 }
 
-function launch(){
+function prepareFlight(){
   startAudio();tone(210,840,.45);
-  activeRoute=null;nextGate=0;finishTime=0;
+  flightReset();activeRoute=null;nextGate=0;finishTime=0;
   player.position.set(0,0,-1950);player.rotation.set(0,0,0);clearMotion();
   speed=0;throttle=profile.fuel?.57:0;fall.setScalar(0);assist=false;nav=0;hitAt=-5;effect={};
-  waveAt=clock+14+22*rng();
-  resume();message('赤は敵対 ・ 黄は中立 ・ 水色は目的地');
+  firstSpaceWave=true;waveAt=clock+14+22*rng();
+  resume();
 }
 function courseLaunch(id){
   const course=planets[id].course;
-  launch();nav=id+1;
+  prepareFlight();nav=places.indexOf(planets[id]);
   pos().copy(course.entry);
   const towards=course.gates[0].pos.clone().sub(pos()).normalize().addScaledVector(course.n,.058).normalize();
   player.quaternion.setFromRotationMatrix(new T.Matrix4().lookAt(V(),towards,course.n));
   throttle=.43;clearMotion();urbanize(pos());
-  message('光のリングを順番に通過 ・ 全10ゲート');
+  message(w<540?'リングを順に通過　全10ゲート':'光のリングを順番に通過 ・ 全10ゲート');
 }
 function resume(){screen('flight')}
 function help(home){
@@ -1805,33 +1852,43 @@ function help(home){
   <b>N</b>　目的地切替　　<b>G</b>　自動航行の切替　　<b>Esc</b>　一時停止</p>
   <p>スマホは横画面推奨。左右のボタンを同時に押せます。目的地・自動航行・救援はメニューから選べます。</p>
   <p>機体には慣性が働きます。緑の小さな丸は実際の進行方向です。減速は早めに。宇宙でスロットルを最大にして直進すると高速巡航に入ります。宇宙ゴミと岩石は主砲で破壊できます。出撃後10秒間は編隊が出現しません。</p>
-  <p>最初から敵対する赤の編隊は宇宙にだけ出現します。大気圏内に現れる編隊はすべて中立（黄）です。1機でも攻撃すると編隊全体が敵対します。照準を合わせて撃ち、緑の破片の116m以内を飛びましょう。</p>
+  <p><b>L　着陸／離陸</b>　対地高度3,500 m以下、速度850 m/s以下で「着陸補助」を使えます。各コースの出発点の下には着陸台があります。矢印は機首を基準にした着陸台の方向、距離は水平方向のずれです。もう一度 L を押すか、操縦やスロットル操作で解除します。</p>
+  <p>手動でも平らな陸地に着陸できます。機体を水平にして減速し、スロットルを13%以下に。脚を展開して降下速度を抑えます。水面・溶岩・急斜面には着陸できません。駐機中は WASD で視点移動、L または ↑（スマホは＋）で離陸します。</p>
+  <p><b>B　格納庫</b>　着陸台で駐機中に B または「格納庫」を押すと入庫できます。3つの軌道コロニーと12の着陸台はどこでも給油、修理、スクラップ売却、装備の交換とセーブが可能です。普通の地面からは入庫できません。</p>
+  <p><b>被弾と衝突</b>　被弾すると一時的に操舵が鈍り、機体が傾きます。大気圏では降下しやすいので、早めに機首を上げましょう。かすった場合は跳ね返らず、耐久が減ります。正面衝突で大破するとバリア中でも積荷を失い、コロニーに帰還します。</p>
+  <p><b>宇宙の編隊戦</b>　赤の襲撃編隊は自機や中立編隊を狙います。黄色の中立編隊は攻撃してきた相手にだけ反撃します。自機が中立機に攻撃を当てると、その編隊全体が自機に敵対します。大気圏内に出現するのは中立編隊だけです。</p>
+  <p>編隊戦が始まると左上に双方の機数と各機の耐久が表示されます。緑のスクラップは誰が撃墜したものでも116m以内で回収できます。撃墜数は自分がとどめを刺したときだけ増えます。</p>
   <p>格納庫の「コースへ出撃」から各惑星のスタート地点へ直行できます。光るリングを順に10個通過すると記録を保存します。燃料と耐久は通常出撃と共通です。大気圏は高度18km、建造物の高さは地表から最大9kmです。</p>
   ${planets.map((p,i)=>`<p><b>${p.name}　${cultures[i].city}</b>　${cultures[i].description}<br>${patrols[p.name].description}</p>`).join('')}
   <p>現地の編隊は街路や橋の下、谷の間を飛びます。交戦中の機体は大気圏の内外を追ってくることがあります。</p>
-  <p>惑星へは自動航行が便利です。到着後は機首を水平に戻し、重力に合わせて少し上向きに飛びます。宇宙へは上昇を続けます。コロニー NEXUS の中心から760m以内で入港します。</p>
-  <p>燃料はスロットルを上げるほど多く消費します。コロニーの給油料金は6 Lごとに1 CRで、端数は切り上げます。</p>
-  <p>撃墜時は積荷を失います。装備・所持金・機体状態はこのブラウザに保存されます。再開地点はコロニーです。</p>
+  <p>自動航行は惑星の裏側からも着陸台の上空へ回り込み、着陸補助に切り替わります。手動で大気圏を出るには機首を上げ、重力に負けない速度で上昇を続けます。コロニーの中心から760 m以内で入港します。</p>
+  <p>スクラップの売値は1個 ${scrapPrice} CRです。燃料はスロットルを上げるほど多く消費します。全拠点の給油料金は6 Lごとに1 CRで、端数は切り上げます。</p>
+  <p><b>セーブ地点</b>　格納庫の「ここをセーブ地点にする」で再開・救援・大破後に戻る拠点を設定します。初期地点は NEXUS です。装備、所持金、機体状態、記録は自動保存され、再開地点を変えても巻き戻りません。撃墜・大破時は積荷を失います。</p>
   <button class="primary" id="back">戻る</button></section>`);
   $('back').onclick=home?title:pause;
 }
 function pause(){
+  if(crash)return;
   save();
   screen('pause',`<section class="panel"><small>FLIGHT　 /　 PAUSED</small><h2>航行メニュー</h2>
-  <div class="row">${places.map((p,i)=>`<button data-nav="${i}" class="${i===nav?'selected':''}">${p.name}　${((pos().distanceTo(p.center)-p.r)/1000).toFixed(1)} km<br>${i?(p.g/9.81).toFixed(2)+' G':'コロニー'}</button>`).join('')}</div>
-  <p>目的地を選び、自動航行で接近できます。操縦入力で解除します。戦闘中や低空では衝突に注意してください。</p>
-  <div class="row"><button class="primary" id="resume">再開</button><button id="guide">自動航行 ${assist?'解除':'開始'}</button>
+  ${navPanel()}
+  <p>自動航行でコロニーに入港するか、惑星の着陸台へ向かいます。手動操作で解除できます。低空では周囲の建物にご注意ください。</p>
+  <div class="row"><button class="primary" id="resume">再開</button><button id="guide" ${isParked()?'disabled':''}>自動航行 ${assist?'解除':'開始'}</button>
+  ${canVisit()?'<button id="services">格納庫</button>':''}
   <button id="help">操作方法</button><button id="sound">音 ${sound?'ON':'OFF'}</button><button id="rescue">救援要請</button></div>${patrolBrief()}</section>`);
   menu.querySelectorAll('[data-nav]').forEach(b=>b.onclick=()=>{nav=+b.dataset.nav;assist=false;pause()});
-  $('resume').onclick=resume;$('guide').onclick=()=>{assist=!assist;resume()};
+  if($('services'))$('services').onclick=()=>{resume();visitPad()};
+  $('resume').onclick=resume;$('guide').onclick=()=>{resume();press('KeyG');keys.KeyG=false};
   $('help').onclick=()=>help(false);$('sound').onclick=()=>{sound=!sound;pause()};
   $('rescue').onclick=()=>{
-    screen('rescue','<section class="panel"><h2>救援を要請しますか？</h2><p>積荷の半分（端数切り上げ）を引き渡し、コロニーへ帰還します。燃料が180 L未満なら180 Lまで補給します。</p><div class="row"><button id="yes">救援要請</button><button id="back">戻る</button></div></section>');
-    $('yes').onclick=()=>{profile.cargo=Math.floor(profile.cargo/2);profile.fuel=Math.max(180,profile.fuel);dock('救援完了')};$('back').onclick=pause;
+    screen('rescue','<section class="panel"><h2>救援を要請しますか？</h2><p>積荷の半分（端数切り上げ）を引き渡し、セーブ地点へ帰還します。燃料が180 L未満なら180 Lまで補給します。</p><div class="row"><button id="yes">救援要請</button><button id="back">戻る</button></div></section>');
+    $('yes').onclick=()=>{profile.cargo=Math.floor(profile.cargo/2);profile.fuel=Math.max(180,profile.fuel);dock('救援完了',savedBase())};$('back').onclick=pause;
   };
 }
 
-function dock(info=''){
+function dock(info='',base=activeBase){
+  activeBase=base;courseSector=base.sector;
+  flightReset();assist=false;
   for(const burst of bursts)burst.at=-10;
   for(const e of enemies)releaseWake(e);
   for(const arr of [enemies,shots,scraps,sparks]){
@@ -1912,7 +1969,23 @@ function hangar(info=''){
   #menu:has(#preview){padding:2.3vh 2.2vw;background:radial-gradient(ellipse at 28% 36%,#172d4c,#03091c)}
   #menu [data-part],#menu [data-route]{padding:7px 9px}
   #menu [data-part]{flex:1 0 76px}
-  #menu [data-route]{flex:1 0 auto}
+  #menu [data-route]{display:flex;align-items:center;justify-content:space-between;gap:4px;min-height:37px;width:100%;font-size:13px;text-align:left}
+  #menu [data-route] b{letter-spacing:.05em}
+  #menu [data-route] small{letter-spacing:0;white-space:nowrap}
+  .regions{display:flex;gap:5px;margin-bottom:6px}
+  .regions button{flex:1;font:bold 12px monospace;letter-spacing:.08em;padding:8px 3px}
+  .routeList{display:grid;gap:5px}
+  .baseLine,.saveLine{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:space-between}
+  .baseLine small{color:var(--signal);letter-spacing:.1em}
+  .saveLine{background:#06192b;border-left:3px solid var(--signal);padding:7px 9px;margin:7px 0 10px;font-size:12px}
+  .saveLine button{padding:6px 9px;font-size:12px;color:#c4fff2;border-color:#49afa5}
+  .hangar .status{color:#b3ffdf;font-size:12px}
+  .hangar .status:empty{display:none}
+  .hangar .status:not(:empty){display:block;margin:5px 0}
+  @media(max-width:420px){
+    #menu [data-route]{font-size:11px;padding:7px 5px}
+    .saveLine button{width:100%}
+  }
   .bayTitle{display:flex;justify-content:space-between;align-items:center;gap:8px}
   .bayTitle h2{margin:5px 0}
   #preview{position:static;display:block;width:100%;height:clamp(165px,27vh,295px);cursor:grab;touch-action:none;border-radius:8px}
@@ -1954,19 +2027,23 @@ function hangar(info=''){
     #menu .hangar [data-cat]{flex:1 0 26%}
     #menu .hangar .service button{flex-basis:45%}
   }
-  </style><section class="panel hangar"><header><small>NEXUS　 /　 軌道コロニー</small>
+  </style><section class="panel hangar" style="--signal:#${(activeBase.glow??activeBase.color).toString(16).padStart(6,'0')}"><header>
+  <div class="baseLine"><small>${activeBase.name}　/　${activeBase.pad?activeBase.city+' ・ 着陸台':'軌道コロニー'}</small></div>
   <div class="bayTitle"><h2>格納庫　<b>${profile.credits} CR</b></h2>
   <div class="row"><button id="home">タイトル</button><button id="start" class="primary">出撃　▶</button></div></div>
+  <div class="saveLine"><span>再開地点　<b>${baseName(savedBase())}</b></span>
+    <button id="checkpoint">${savedBase()===activeBase?'◆ ここでセーブ':'ここをセーブ地点にする'}</button></div>
+  <div class="status" role="status">${saveOK?info:'このブラウザでは保存できません'}</div>
   <div class="row">積載 ${profile.cargo}/${spec.hold}　燃料 ${Math.floor(profile.fuel)}/${spec.fuel}　耐久 ${profile.hp}/${spec.hp}</div>
   <div class="row service" style="margin-top:9px">
-  <button id="sell" ${!profile.cargo?'disabled':''}>全売却 ＋${profile.cargo*20} CR</button>
+  <button id="sell" ${!profile.cargo?'disabled':''}>全売却 ＋${profile.cargo*scrapPrice} CR（1個 ${scrapPrice} CR）</button>
   <button id="fuel" ${!small?'disabled':''}>給油 ＋${small} L / ${fuelCost(small)} CR</button>
   <button id="full" ${!need||profile.credits<fuelCost(need)?'disabled':''}>満タン ${fuelCost(need)} CR</button>
   <button id="fix" ${!repair||profile.credits<repair?'disabled':''}>全修理 ${repair} CR</button></div>
   </header><aside><div id="bay"><canvas id="preview"></canvas><small class="modelName">${parts[0][load[0]].name}　/　${parts[1][load[1]].name}　/　${parts[2][load[2]].name}</small><small>${changed?'交換プレビュー':'装備中'}　/　ドラッグで回転</small></div>
   <div class="routes">
   <h3>コースへ出撃　／　全10ゲート</h3>
-  <div class="row">${planets.map((p,i)=>`<button data-route="${i}">${p.name}　${courseNames[i]}　${cultures[i].city}<small style="display:block;letter-spacing:.04em">${profile.best?.[p.name]?.toFixed(2)??'--.--'} s</small></button>`).join('')}</div>
+  ${stationPicker()}
   </div></aside>
   <article><h3>装備変更　／　交換のたびに工賃がかかります</h3>
   <div class="row">${categories.map((k,i)=>`<button data-cat="${i}" class="${i===category?'selected':''}">${k}</button>`).join('')}</div>
@@ -1975,12 +2052,16 @@ function hangar(info=''){
   <div>威力 ${candidate.damage}${candidate.gun==='スプレー'?' × 3':candidate.gun==='ツイン'?' × 2':''}　発射間隔 ${candidate.interval} 秒　／　${candidate.skills.join('・')}</div>
   ${parts[category][choice].skill?'<div style="margin:6px 0;color:#a1dbee">'+parts[category][choice].skill+'　'+skills[parts[category][choice].skill][1]+'</div>':''}
   <div class="row" style="margin-top:10px"><button id="swap" ${!changed||profile.credits<cost||profile.cargo>candidate.hold?'disabled':''}>交換する　${cost} CR</button>
-  <b>${!saveOK?'保存できません':profile.cargo>candidate.hold?'先に積荷を売却してください':changed&&profile.credits<cost?'残高不足':candidate.fuel<profile.fuel?'タンクを超える燃料は失われます':info}</b></div>
+  <b>${!saveOK?'保存できません':profile.cargo>candidate.hold?'先に積荷を売却してください':changed&&profile.credits<cost?'残高不足':candidate.fuel<profile.fuel?'タンクを超える燃料は失われます':''}</b></div>
   <h3>スキル割り当て　／　装備中のパーツから選択</h3>
   ${profile.slots.map((k,i)=>`<div class="row" style="margin-bottom:6px">${i?'② →':'① ←'}<select aria-label="スキル${i+1}" data-slot="${i}">${spec.skills.map(x=>`<option ${x===k?'selected':''}>${x}</option>`).join('')}</select>${skills[k][1]}　再使用 ${skills[k][0]}秒</div>`).join('')}
   </article></section>`);
   menu.scrollTop=scroll;
   inspectShip(load);
+  $('checkpoint').onclick=rememberBase;
+  menu.querySelectorAll('[data-sector]').forEach(b=>b.onclick=()=>{
+    courseSector=+b.dataset.sector;hangar();
+  });
   menu.querySelectorAll('[data-route]').forEach(b=>b.onclick=()=>courseLaunch(+b.dataset.route));
   menu.querySelectorAll('[data-cat]').forEach(b=>b.onclick=()=>{category=+b.dataset.cat;choice=profile.load[category];hangar()});
   menu.querySelectorAll('[data-part]').forEach(b=>b.onclick=()=>{choice=+b.dataset.part;hangar()});
@@ -1996,18 +2077,27 @@ function hangar(info=''){
     profile.slots.forEach((k,i)=>{if(!spec.skills.includes(k))profile.slots[i]=spec.skills.find(x=>!profile.slots.includes(x))});
     scene.remove(player);player=fighter(load);hangar('交換完了');render(0);
   };
-  $('sell').onclick=()=>{profile.credits+=profile.cargo*20;profile.cargo=0;hangar('売却完了')};
+  $('sell').onclick=()=>{profile.credits+=profile.cargo*scrapPrice;profile.cargo=0;hangar('売却完了')};
   function refill(q){profile.credits-=fuelCost(q);profile.fuel=Math.min(spec.fuel,profile.fuel+q);hangar('給油完了')}
   $('fuel').onclick=()=>refill(small);$('full').onclick=()=>refill(need);
   $('fix').onclick=()=>{profile.credits-=repair;profile.hp=spec.hp;hangar('修理完了')};
   $('start').onclick=launch;$('home').onclick=title;
 }
 function press(k){
-  if(mode!=='flight')return;
+  if(mode!=='flight'||crash)return;
+  if(k==='KeyL'){toggleLanding();return}
+  if(k==='KeyB'){visitPad();return}
+  if(k==='ArrowUp'&&isParked())toggleLanding();
   if(k==='Escape'){pause();return}
   if(k==='KeyN'){nav=(nav+1)%places.length;assist=false}
-  if(k==='KeyG')assist=!assist;
-  if(['KeyW','KeyS','KeyA','KeyD','KeyE','KeyQ','ArrowUp','ArrowDown'].includes(k))assist=false;
+  if(k==='KeyG'){
+    if(isParked()||landing.mode==='lift'){message('離陸後に自動航行できます');return}
+    cancelApproach();itinerary=null;assist=!assist;
+  }
+  if(['KeyW','KeyS','KeyA','KeyD','KeyE','KeyQ','ArrowUp','ArrowDown'].includes(k)){
+    assist=false;
+    if(onApproach())cancelApproach();
+  }
   if(k==='ArrowLeft'||k==='ArrowRight')use(+(k==='ArrowRight'));
   keys[k]=true;
 }
@@ -2018,7 +2108,7 @@ onkeydown=e=>{
 };
 onkeyup=e=>{keys[e.code]=false};
 onblur=()=>{if(mode==='flight')pause()};
-onpagehide=save;$('pause').onclick=pause;
+onpagehide=save;$('pause').onclick=pause;$('land').onclick=toggleLanding;$('visit').onclick=visitPad;
 // Prevent native text handles and long-press menus without blocking hangar scrolling.
 for(const event of ['selectstart','contextmenu','dragstart']){
   document.addEventListener(event,e=>{
@@ -2049,23 +2139,33 @@ for(const b of document.querySelectorAll('[data-k]')){
   };
   b.onlostpointercapture=b.onpointercancel=b.onpointerup=e=>releaseTouch(e.pointerId);
 }
+const flightStart=V();
 function step(dt){
   clock+=dt;travel+=dt*speed/790;
-  if(assist)guide(dt);
-  fly(dt);ai(dt);updateObjects(dt);
-  if(profile.hp<=0){
-    profile.cargo=0;profile.hp=spec.hp;profile.fuel=Math.max(180,profile.fuel);
-    dock('被撃墜 ｜ 積荷を失い、救難艇で帰還しました');
-  }else if(pos().length()<760)dock('入港完了');
+  if(crash){advanceWreck(dt);return}
+  if(assist)steerToBase(dt);
+  flightStart.copy(pos());
+  fly(dt);
+  if(crash)return;
+  ai(dt,flightStart);
+  if(crash)return;
+  updateObjects(dt);
+  if(profile.hp<=0)dockAfterLoss('被撃墜');
+  else{
+    const station=stations.find(s=>pos().distanceToSquared(s.center)<760**2);
+    if(station)dock(station.name+' に入港しました',station);
+  }
   if(clock>saveAt){save();saveAt=clock+4}
 }
 function render(t){
   visualTime.value=t;
   if(mode==='dock'){drawPreview();return}
   const home=mode==='title';
+  const local=environment(pos());
+  landingVisuals(local);
   town.visible=!home&&blocks.some(b=>b.count);
   cam.fov=home?65:59+17*zoom+4*cruise;cam.updateProjectionMatrix();
-  port.visible=!home;port.rotation.z=t*.08;
+  renderStations(t,home);
   if(home){
     const backdrop=planets[0].center;
     player.position.copy(backdrop).addScaledVector(backdrop.clone().normalize(),-75000);
@@ -2073,14 +2173,16 @@ function render(t){
     cam.position.set(0,8.6,w<h?32:18.1).add(pos());cam.lookAt(pos());
     cam.setViewOffset(w,h,-w*(w<h?0:.21),h*(w<h?-.25:.04),w,h);
   }else{
-    const air=environment(pos()).air;
+    const air=local.air;
     cam.clearViewOffset();
     const kick=shake*.47+(effect['加速']>clock?.073:0);
     const extra=clamp(h/w-1.29,0,1.5)*12;
     const offset=V(Math.sin(t*102)*kick,6.5+air*3.05+zoom+extra*.31+Math.cos(t*85)*kick,22.5+zoom*2.35+extra);
+    if(landing.look>.001)offset.applyAxisAngle(V(1,0,0),-landing.look);
     cam.position.copy(offset.applyQuaternion(chase)).add(pos());
-    cam.quaternion.copy(chase);cam.rotateX(-.057-.125*air);
+    cam.quaternion.copy(chase);cam.rotateX(-.057-.125*air-landing.look);
     cam.rotateZ(-bank+kick*.015*Math.sin(t*85));
+    landingCamera(local);
   }
   atmosphere();illuminate();renderer.render(scene,cam);
   ctx.clearRect(0,0,w,h);if(mode==='flight')drawHud();

@@ -35,9 +35,32 @@ h2{margin:6px 0 14px}h3{font-size:15px;color:#9bbbd5;margin:16px 0 7px}
 .patrolBrief{border-top:1px solid #315373;margin-top:18px}
 .patrolInfo{font-size:13px;padding:5px 0;color:#d6e8f7;line-height:1.55}
 @media(max-width:520px){.patrolInfo{font-size:11px}}
+#flight #land{top:max(84px,calc(env(safe-area-inset-top) + 72px));background:#072638e8;color:#baf8ff;border-color:#5fcad9;min-height:34px}
+#flight #land.deployed{color:#93ffcb;border-color:#49e9aa}
+@media(max-width:539px){#flight #land{top:150px;padding:6px 9px}}
+#flight #visit{top:max(127px,calc(env(safe-area-inset-top) + 115px));background:#79ffcb;color:#00272b;border-color:#c2ffe5;min-height:34px}
+@media(max-width:539px){#flight #visit{top:192px;padding:6px 9px}}
+@media(max-width:539px) and (max-height:410px){#flight #land{top:83px}#flight #visit{top:125px}}
+.navSummary{display:flex;flex-wrap:wrap;gap:4px 20px;margin:13px 0;font-size:13px;color:#bde1f7}
+.navGrid{display:grid;gap:6px;margin:12px 0}
+.navGrid>div{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.navGrid button{display:grid;text-align:left;gap:3px;padding:8px 10px;font-size:13px}
+.navGrid button:first-child{border-left:3px solid #59edff}
+.navGrid>div:nth-child(2) button:first-child{border-left-color:#ffb357}
+.navGrid>div:nth-child(3) button:first-child{border-left-color:#c99bff}
+.navGrid small{letter-spacing:0;font-size:12px}
+.navGrid button span:last-child{color:#bbd3ec;font-size:11px}
+.navGrid .selected{border-color:#63fff5;background:#125265}
+@media(max-width:590px){
+  .navGrid{grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+  .navGrid>div{grid-template-columns:1fr;gap:4px}
+  .navGrid button{gap:1px;padding:4px 6px;font-size:12px}
+  .navGrid button span:last-child,.navGrid small{font-size:10px}
+  .navSummary{font-size:11px}
+}
 </style>
 <canvas id="world"></canvas><canvas id="hud"></canvas>
-<div id="flight" hidden><button id="pause">Ⅱ メニュー</button>
+<div id="flight" hidden><button id="pause">Ⅱ メニュー</button><button id="land" hidden>着陸補助</button><button id="visit" hidden>格納庫</button>
 <div id="touch"><div style="left:max(12px,env(safe-area-inset-left))">
 <button data-k="KeyQ">↶</button><button data-k="KeyS">上昇</button><button data-k="KeyE">↷</button>
 <button data-k="KeyA">◀</button><button data-k="KeyW">下降</button><button data-k="KeyD">▶</button></div>
@@ -45,6 +68,9 @@ h2{margin:6px 0 14px}h3{font-size:15px;color:#9bbbd5;margin:16px 0 7px}
 <button data-k="Space" style="grid-column:span 2;width:100%;color:#68faff">FIRE</button><button data-k="ArrowDown">−</button></div></div></div>
 <div id="menu">起動中…</div>
 <script src="orbit-three.min.js"></script>
-<script src="orbit-patrol.js?v=flight4"></script>
-<script src="orbit.js?v=flight4"></script>
+<script src="orbit-worlds.js?v=flight5"></script>
+<script src="orbit-bases.js?v=flight5"></script>
+<script src="orbit-flight.js?v=flight5"></script>
+<script src="orbit-patrol.js?v=flight5"></script>
+<script src="orbit.js?v=flight5"></script>
 </html>
