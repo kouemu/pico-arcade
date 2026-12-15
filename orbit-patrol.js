@@ -82,7 +82,8 @@ function patrolLoad(fleet,slot){
     // Squadron leaders fly the signature hull. Their other five parts vary.
     if(slot===0&&index===0)return pool[0];
     const roll=rng();
-    return pool[roll<.58?0:roll<.88?1:2];
+    const model=pool[roll<.58?0:roll<.88?1:2];
+    return rng()<.18?model+6:model;
   });
 }
 function patrolSurface(p,point){
@@ -144,13 +145,13 @@ function patrolApproach(p){
   return null;
 }
 const spaceWing={width:325,depth:225};
-function spawn(requestHostile,viewer=environment(pos()),crossing=false,flank=1){
+function spawn(requestHostile,viewer=environment(pos()),crossing=false,flank=1,armada=false){
   const {n,p,alt,clearance}=viewer;
   const home=alt<AIR_TOP?p:null,fleet=home?patrols[p.name]:null;
   // Only space encounters may start hostile. Local patrols still retaliate
   // as a group when struck, and an existing pursuit can cross the boundary.
   const hostile=!home&&requestHostile;
-  crossing=crossing&&!home;
+  crossing=crossing&&!home;armada=armada&&!home;
   // A fast pass must clear the actual velocity vector, even in a sideslip.
   // Both flights share the same side so their first crossing stays off track.
   const travel=velocity.clone().add(fall),pace=travel.length(),fast=pace>=800;
@@ -165,14 +166,16 @@ function spawn(requestHostile,viewer=environment(pos()),crossing=false,flank=1){
   if(!approach){
     // Put local patrols on a visible pass. In open space neutral traffic
     // stays off to one side.
-    const split=crossing?(hostile?-1780:1780):0;
-    const lane=fast?flank*(home?3250:clamp(4000+pace*.4,4500,5400)):0;
-    const lateral=lane+split+(!fast&&!crossing&&!home&&!hostile?2850:0);
+    // Leave a through lane beside the pilot when a capital ship turns to
+    // follow a smaller rival. Keep the two approach paths within sensor range.
+    const split=crossing?(hostile?-1:1)*(armada?2540:1780):0;
+    const lane=fast?flank*(home?3250:clamp(4000+pace*.4,4500,5400)+(crossing&&armada?850:0)):0;
+    const lateral=lane+split+(!fast&&!crossing&&!home&&(armada||!hostile)?2850:0);
     const ahead=fast&&!home?clamp(pace*2.2,6500,11000):crossing?6040:lateral?4750:5550;
     center.addScaledVector(axis,ahead).addScaledVector(side,lateral);
     // During descent the point ahead can already be in the atmosphere. Leave
     // room for both wingmen, moving the full flight to a tangent if needed.
-    const margin=Math.hypot(spaceWing.width,spaceWing.depth)+35;
+    const margin=armada?1920:Math.hypot(spaceWing.width,spaceWing.depth)+35;
     if(!home&&(center.distanceTo(p.center)<p.r+AIR_TOP+margin||(crossing&&alt<AIR_TOP+(fast?14400:6900)))){
       axis=tangentHeading(axis,n);
       side.crossVectors(axis,n).normalize();
@@ -207,6 +210,15 @@ function spawn(requestHostile,viewer=environment(pos()),crossing=false,flank=1){
       team.level=T.MathUtils.lerp(team.level,patrolSurface(p,center),.72);
     }else center.copy(p.center).addScaledVector(radial,p.r+alt);
   }
+  if(armada){
+    for(const s of stations){
+      if(center.distanceToSquared(s.center)<4250**2)center.addScaledVector(dir,-4550);
+    }
+    const edge=p.r+AIR_TOP+1980;
+    if(center.distanceToSquared(p.center)<edge**2)
+      center.sub(p.center).setLength(edge).add(p.center);
+    createFleet(team);return team;
+  }
   for(const slot of [0,-1,1]){
     const load=patrolLoad(fleet,slot),s=stats(load);
     const obj=formationShip(load,fleet?.trim??(hostile?0xff304b:0xf7b432),fleet?.paint);
@@ -235,7 +247,7 @@ function spawn(requestHostile,viewer=environment(pos()),crossing=false,flank=1){
 }
 function advancePatrol(team,dt){
   if(team.detected||team.engaged)return;
-  if(!team.planet){team.anchor.addScaledVector(team.dir,223*dt);return}
+  if(!team.planet){team.anchor.addScaledVector(team.dir,(team.armada?86:223)*dt);return}
   // Carry the formation around the actual sphere, not along a chord through it.
   const p=team.planet,theta=team.fleet.pace*dt/team.anchor.distanceTo(p.center);
   team.anchor.sub(p.center).applyAxisAngle(team.orbit,theta).add(p.center);
@@ -489,11 +501,11 @@ function surfacePilot(e,ground,viewer,dt){
 // that hit it. All three pilots share that decision, but pick their own marks.
 function spaceTarget(e){
   const {team,obj}=e;
-  if(e.region.alt<AIR_TOP||(!team.raider&&!team.counter))return null;
+  if(e.deck||e.region.alt<AIR_TOP||(!team.raider&&!team.counter))return null;
   if(team.focusUntil>clock&&e.distance<5300)return null;
   let mark=null,best=Infinity;
   for(const other of enemies){
-    if(other.team===team||other.hp<=0||other.depart||other.region.alt<AIR_TOP)continue;
+    if(other.team===team||other.hp<=0||other.depart||other.deck||other.region.alt<AIR_TOP)continue;
     if(team.raider?other.team.raider:other.team!==team.counter)continue;
     const d=obj.position.distanceToSquared(other.obj.position);
     if(d>(other===e.rival?9600:7800)**2)continue;
@@ -538,7 +550,7 @@ function duelCourse(e,dt){
   }
   const passing=clock<e.breakUntil;
   const aim=passing?e.breakDir.clone():toward;
-  e.stage=passing?'離脱旋回':e.team.raider?'編隊を攻撃':'反撃';
+  e.stage=passing?'離脱旋回':e.team.raider?(rival.team.armada?'艦隊を攻撃':'編隊を攻撃'):'反撃';
   const pace=s.speed*(passing?.49:d>2350?.51:.32);
   e.speed=T.MathUtils.damp(e.speed,pace,2.2,dt);
   return aim.normalize();
@@ -580,7 +592,8 @@ function avoidSpaceTraffic(e,aim){
     const t=clamp(-gap.dot(rel)/Math.max(1,rel.lengthSq()),0,.84);
     gap.addScaledVector(rel,t);
     const d=gap.length();
-    if(d<185)aim.addScaledVector(gap.normalize(),(185-d)*.007*(1-t*.69));
+    const range=other.capital?other.radius+270:185;
+    if(d<range)aim.addScaledVector(gap.normalize(),(range-d)*.007*(1-t*.69));
   }
   return aim.normalize();
 }
@@ -616,7 +629,16 @@ function orbitPilot(e,delta,dist,dt){
   // Resolve the last few metres of a glancing pass at very high relative speed.
   for(const other of enemies)if(other!==e&&other.hp>0){
     const d=obj.position.distanceTo(other.obj.position);
-    if(d<66){
+    if(other.capital){
+      if(d<other.radius+55){
+        const hit=hullIntersection(other,obj.position.clone().addScaledVector(e.vel,-dt),obj.position,25);
+        if(hit&&hit.normal.dot(e.vel)<0){
+          obj.position.copy(hit.point).addScaledVector(hit.normal,3);
+          e.heading.addScaledVector(hit.normal,1.5).normalize();
+          obj.quaternion.setFromUnitVectors(forward,e.heading);
+        }
+      }
+    }else if(d<66){
       const away=obj.position.clone().sub(other.obj.position);
       obj.position.addScaledVector(d?away.normalize():team.side,66-d);
     }
@@ -659,24 +681,21 @@ function patrolFire(e,ground,dist,dir){
   }
   e.fire=clock+delay;
 }
-// A crossing is a single scheduled encounter. It uses the same maximum of
-// two three-ship flights, and never creates a raider inside the atmosphere.
-let firstSpaceWave=true;
+// At most two groups. An earlier wave may linger, but the next roll no
+// longer guarantees the opposite faction if another group is present.
 function encounter(){
   const sky=environment(pos()),space=sky.alt>=AIR_TOP;
   const flank=velocity.lengthSq()>=800**2&&rng()<.5?-1:1;
-  if(space&&!enemies.length&&(firstSpaceWave||rng()<.46)){
-    spawn(true,sky,true,flank);spawn(false,sky,true,flank);
-    message('前方で敵対編隊と中立編隊が接近中');
-  }else if(enemies.length<=3&&new Set(enemies.map(e=>e.team)).size<2){
-    const present=faction=>enemies.some(e=>e.team.hostile===faction);
-    const hostile=space&&(present(false)||(!present(true)&&rng()<.72));
-    if(!present(hostile)){
-      const team=spawn(hostile,sky,false,flank);
-      message((team.fleet?team.fleet.name+'　｜　':'')+(team.hostile?'敵対編隊を探知':'中立編隊が付近を航行中'));
+  if(!enemies.length){
+    if(space)scheduledEncounter(sky,flank);
+    else{
+      const team=spawn(false,sky,false,flank);
+      message(team.fleet.name+'　｜　中立編隊が付近を航行中');
     }
+  }else if(space&&new Set(enemies.map(e=>e.team)).size===1&&!enemies[0].team.planet&&rng()<.22){
+    const red=!enemies[0].team.raider;
+    spaceEncounter((red?'red':'yellow')+(rng()<.08?'Fleet':'Wing'),sky,flank);
   }
-  if(space)firstSpaceWave=false;
   waveAt=clock+36+36*rng();
 }
 function ai(dt,from=pos()){
@@ -695,9 +714,20 @@ function ai(dt,from=pos()){
   }
   coordinateSpace(teams);
   for(const team of teams)advancePatrol(team,dt);
-  for(const e of enemies){
+  // A carrier can append a new fighter. Its first snapshot is next tick.
+  for(const e of enemies.slice()){
     if(e.hp<=0)continue;
     const {obj,team,distance:dist,region:ground}=e;
+    if(dist>14500||(!team.detected&&!team.engaged&&clock>team.expires)){e.depart=true;continue}
+    if(e.capital){advanceCapital(e,dt,from,viewer);if(crash)return;continue}
+    if(e.deck){
+      if(clock<e.releaseAt){
+        obj.position.addScaledVector(e.vel,dt);
+        obj.userData.full.visible=dist<1250;obj.userData.far.visible=dist>=1250;
+        continue;
+      }
+      e.deck=null;
+    }
     const dir=pos().clone().sub(obj.position).normalize();
     obj.userData.full.visible=dist<1250;obj.userData.far.visible=dist>=1250;
     const before=dist<185&&!isParked()?obj.position.clone():null;
@@ -707,7 +737,6 @@ function ai(dt,from=pos()){
     else patrolFire(e,ground,dist,dir);
     patrolWake(e,dist);
     if(before){shipContact(e,from,before);if(crash)return}
-    if(dist>14500||(!team.detected&&!team.engaged&&clock>team.expires))e.depart=true;
   }
 }
 
@@ -744,6 +773,8 @@ function patrolWake(e,dist){
 }
 function retireShip(e){
   releaseWake(e);
+  if(e.capital)e.obj.traverse(m=>{if(m.isInstancedMesh)m.dispose()});
+  for(const other of enemies)if(other.capital)for(const mount of other.mounts)if(mount.target===e)mount.target=null;
   for(const pilot of enemies)if(pilot.rival===e){
     pilot.rival=null;pilot.burst=0;pilot.breakUntil=0;
   }
@@ -755,20 +786,31 @@ function releaseWake(e){
 
 function encounterReadout(x,y,width,height,mini){
   const witness=enemies.find(e=>e.hp>0&&e.rival?.hp>0);
-  if(!witness)return;
+  if(!witness){
+    const capital=enemies.find(e=>e.capital&&e.hp>0);
+    if(!capital)return;
+    const {team}=capital,group=enemies.filter(e=>e.team===team&&e.hp>0);
+    const total=type=>group.filter(e=>e.capital===type).length;
+    ctx.fillStyle='#03132bde';ctx.fillRect(x,y,width,height);
+    const c=team.hostile?red:amber;
+    label(team.hostile?'敵対艦隊':'中立艦隊',x+8,y+(mini?16:20),c,mini?12:14);
+    label('空母 '+total('carrier')+'　護衛 '+total('escort')+'　艦載機 '+total(undefined),x+8,y+height-10,'white',mini?10:12);
+    return;
+  }
   const a=witness.team,b=witness.rival.team;
   const raiders=a.raider?a:b,patrol=a.raider?b:a;
   const nearest=Math.min(...enemies.filter(e=>e.team===a||e.team===b).map(e=>e.distance));
   ctx.fillStyle='#03132bde';ctx.fillRect(x,y,width,height);
   const mid=x+width/2,gap=mini?6:9,font=mini?10:12;
   const responding=patrol.counter===raiders;
-  label(responding?'編隊戦':'編隊接近',x+gap,y+(mini?13:16),'#f5fdff',font);
+  const clash=a.armada&&b.armada?'艦隊戦':a.armada||b.armada?'艦隊・編隊戦':'編隊戦';
+  label(responding?clash:'勢力接近',x+gap,y+(mini?13:16),'#f5fdff',font);
   label((nearest/1000).toFixed(1)+' km',x+width-gap,y+(mini?13:16),cyan,font,'right');
   // The three bars on each side keep their slots when a ship is lost.
   function drawTeam(team,left,caption,color){
     const members=enemies.filter(e=>e.team===team&&e.hp>0);
     const bar=(width/2-gap*2-4)/3;
-    label(caption+' '+members.length,left,y+(mini?28:35),color,font);
+    label(caption+(team.armada?'艦隊':'編隊')+' '+members.length,left,y+(mini?28:35),color,font);
     for(const slot of [-1,0,1]){
       const e=members.find(m=>m.slot===slot);
       const px=left+(slot+1)*(bar+2),py=y+height-(mini?11:14);
@@ -808,11 +850,16 @@ function patrolBrief(){
   let result='';
   for(const team of formations){
     const color=team.hostile?red:amber;
-    const callSign=team.fleet?team.planet.name+'　'+team.fleet.name:team.raider?'宇宙　襲撃編隊':'宇宙　航行編隊';
+    const callSign=team.fleet?team.planet.name+'　'+team.fleet.name:(team.raider?'宇宙　襲撃':'宇宙　航行')+(team.armada?'艦隊':'編隊');
     result+=`<h3 style="color:${color}">${callSign}　／　${team.hostile?'自機に敵対':'自機には中立'}</h3>`;
     for(const e of enemies.filter(e=>e.team===team&&e.hp>0)){
+      if(e.capital){
+        const status=e.slot?'砲台稼働 '+e.mounts.filter(m=>!m.lost).length+'/4':e.noLaunch?'発艦停止':'発艦 '+e.launches+' 機';
+        result+='<div class="patrolInfo"><b>'+e.name+'　'+e.stage+'　'+Math.ceil(e.hp/e.s.hp*100)+'%</b>　'+status+(e.drift?' ・ 推進器損傷':'')+'</div>';
+        continue;
+      }
       const names=e.load.map((id,i)=>parts[i][id].name);
-      result+=`<div class="patrolInfo"><b>${e.slot?'僚機':'隊長機'}　${e.stage}　${Math.ceil(e.hp/e.s.hp*100)}%</b>　${names.join(' ・ ')}</div>`;
+      result+=`<div class="patrolInfo"><b>${team.armada?'艦載機':e.slot?'僚機':'隊長機'}　${e.stage}　${Math.ceil(e.hp/e.s.hp*100)}%</b>　${names.join(' ・ ')}</div>`;
     }
   }
   return '<div class="patrolBrief">'+result+'</div>';

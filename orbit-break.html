@@ -58,6 +58,63 @@ h2{margin:6px 0 14px}h3{font-size:15px;color:#9bbbd5;margin:16px 0 7px}
   .navGrid button span:last-child,.navGrid small{font-size:10px}
   .navSummary{font-size:11px}
 }
+#menu .hangar .partsGrid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px;margin:9px 0}
+#menu .hangar .partsGrid button{display:grid;justify-items:center;gap:2px;font:700 13px system-ui;padding:6px 2px}
+#menu .hangar .partsGrid .selected{background:#15405a;box-shadow:inset 0 -2px #57ffff}
+.partsGrid small{font:600 11px system-ui;letter-spacing:0;color:#aec8e1}
+.partsGrid small:last-child{color:#83f2fb;font:700 12px Consolas,monospace}
+.bayStores,.slotInfo,.skillNote{font-size:13px;color:#c3d8e9}
+.slotInfo{flex:1 1 150px}
+.skillNote{margin-top:6px;line-height:1.5}
+.partHead{font-size:13px;margin:10px 0 5px;color:#dcf5ff}
+.partHead b{font-size:15px}.partHead small{float:right;color:#b0cde2;letter-spacing:.05em;padding:3px 0}
+.grades{display:grid;gap:4px;grid-template-columns:repeat(auto-fit,minmax(min(115px,44%),1fr))}
+.metric{background:#132844;padding:6px 8px;display:grid;grid-template-columns:1fr max-content;gap:5px;color:#bed2eb;font-size:12px;--grade:#66e1ff}
+.metric strong{color:var(--grade);font-weight:700}
+.metric.up{--grade:#7effc9}.metric.down{--grade:#ffba80}
+.metric>i{grid-column:1/-1;height:5px;display:flex;gap:3px;transform:skew(-12deg)}
+.metric i i,.metric u{flex:1;background:#394e66}
+.metric u{background:var(--grade)}
+#total{color:#bcd5ee;font-size:13px;margin-top:7px}
+summary{cursor:pointer;color:#91f4fc;padding:4px 0}
+@media(max-width:570px),(min-width:690px) and (max-width:930px) and (orientation:landscape){
+  #menu .hangar .partsGrid{grid-template-columns:repeat(3,minmax(0,1fr))}
+  #menu .hangar .partsGrid button{font-size:12px;gap:2px;padding:4px}
+  .grades{grid-template-columns:repeat(2,1fr)}
+  .metric,.partHead small{font-size:11px}
+}
+@media(max-width:405px){
+  .partHead small{font-size:10px}.partHead b{font-size:12px}
+  .slotInfo,.skillNote,.bayStores{font-size:11px}
+  .bayTitle{flex-wrap:wrap}
+}
+#quest{color:#ffdc87;border-color:#ae8958;background:#2a2633;padding:6px 11px;font-size:13px}
+#quest:hover{background:#54402c}
+#menu:has(.board){background:radial-gradient(ellipse at 57% 0,#183d58,#060c1d);padding:3vh 4vw}
+#menu .board{width:min(1070px,100%);padding:clamp(12px,2.3vw,27px);border-top:3px solid var(--signal)}
+.boardTop,.orderHead{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.boardTop{justify-content:space-between;margin-bottom:9px}
+.boardTop h2{margin:3px 0 0}
+.boardTop small,.boardTop b{color:var(--signal)}
+.briefing{color:#c3dcec;padding:10px 12px;font-size:13px;background:#0e2240;line-height:1.6}
+.boardNote:not(:empty){color:#89fed1;font-size:14px;padding-top:11px}
+.orders{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(289px,100%),1fr));gap:10px}
+.order{display:flex;flex-direction:column;gap:7px;padding:13px;border:1px solid #2a4968;border-radius:7px;background:linear-gradient(140deg,#162d4b,#091d37)}
+.orderHead{gap:6px}
+.orderHead strong{font-size:15px}
+.orderHead span{font-size:11px;padding:2px 5px;color:#81e2ff;background:#274660;border-radius:3px}
+.orderHead b{margin-left:auto;font:bold 14px monospace;color:#ffd27e}
+.order p{margin:0 0 auto;font-size:13px;line-height:1.65;color:#cbdcee}
+.order .row{justify-content:flex-end}
+.order button{padding:7px 12px;min-height:34px}
+.order button[data-accept]:enabled{background:#193d57;border-color:#54baca;color:#bcffff}
+.orders.active .order{border-color:#358799;background:#0d2a42}
+.orders.active .done{border-color:#62e7ab}
+.orderLine{height:3px;background:#214564}
+.orderLine i{display:block;height:100%;background:#56e2df}
+.orderState{font-size:12px;color:#9fe2ff}
+.done .orderState{color:#86ffbb}
+@media(max-width:700px){.orders{gap:7px}.order{padding:11px}.orderHead strong{font-size:14px}.order p,.briefing{font-size:12px}#quest{font-size:11px}.order button{min-height:39px}}
 </style>
 <canvas id="world"></canvas><canvas id="hud"></canvas>
 <div id="flight" hidden><button id="pause">Ⅱ メニュー</button><button id="land" hidden>着陸補助</button><button id="visit" hidden>格納庫</button>
@@ -68,9 +125,14 @@ h2{margin:6px 0 14px}h3{font-size:15px;color:#9bbbd5;margin:16px 0 7px}
 <button data-k="Space" style="grid-column:span 2;width:100%;color:#68faff">FIRE</button><button data-k="ArrowDown">−</button></div></div></div>
 <div id="menu">起動中…</div>
 <script src="orbit-three.min.js"></script>
-<script src="orbit-worlds.js?v=flight5"></script>
-<script src="orbit-bases.js?v=flight5"></script>
-<script src="orbit-flight.js?v=flight5"></script>
-<script src="orbit-patrol.js?v=flight5"></script>
-<script src="orbit.js?v=flight5"></script>
+<script src="orbit-worlds.js?v=flight6"></script>
+<script src="orbit-bases.js?v=flight6"></script>
+<script src="orbit-flight.js?v=flight6"></script>
+<script src="orbit-patrol.js?v=flight6"></script>
+<script src="orbit-equipment.js?v=flight6"></script>
+<script src="orbit-skyline.js?v=flight6"></script>
+<script src="orbit-ports.js?v=flight6"></script>
+<script src="orbit-fleets.js?v=flight6"></script>
+<script src="orbit-quests.js?v=flight6"></script>
+<script src="orbit.js?v=flight6"></script>
 </html>

@@ -23,7 +23,7 @@ function controlHit(d){
   if(onApproach())cancelApproach();
 }
 function steerBody(dt,pitch,yaw,roll){
-  const power=effect['旋回強化']>clock?1.4:1;
+  const power=effect['小回り']>clock?1.64:effect['旋回強化']>clock?1.4:1;
   const cmd=V(pitch*spec.pitch,yaw*spec.yaw,roll*spec.roll).multiplyScalar(power);
   const loss=shockLevel();
   if(loss>0){
@@ -39,9 +39,10 @@ function steerBody(dt,pitch,yaw,roll){
   player.quaternion.normalize();
 }
 function flightReset(){
+  rail=null;itinerary=null;
   clearWreck();
   landing.mode='free';landing.site=null;landing.gear=landing.view=landing.look=0;
-  shock.until=-1;
+  shock.until=-1;terrainAlarm.next=0;terrainAlarm.dist=0;
   player.visible=true;
   for(const jet of player.userData.jets)jet.visible=true;
   if(landing.legs)landing.legs.visible=false;
@@ -203,6 +204,7 @@ function parkShip(seat,normal,kind){
   angular.setScalar(0);velocity.setScalar(0);fall.setScalar(0);
   landing.site={seat:seat.clone(),normal:normal.clone(),heading};
   tone(144,86,.24);message('着陸完了');
+  if(kind!=='着陸台')questEvent('land',1,environment(pos()).p);
   save();
 }
 function siteBelow(p,n){
@@ -614,7 +616,11 @@ function pilotAlert(env,mini){
   const x=w/2,y=Math.max(w<540?136:101,h*.162),fs=mini?11:14;
   let color=amber,line='';
   const loss=shockLevel();
-  if(loss>.001){
+  const danger=towerWarning(env);
+  if(danger){
+    line='建造物接近　'+(danger>=1000?(danger/1000).toFixed(1)+' km':danger+' m')+'　回避';
+    color=red;marker(terrainAlarm.point,'',red,19,true);
+  }else if(loss>.001){
     const sec=shock.until-clock;
     line='操舵不調　'+sec.toFixed(1)+' s';color=red;
     ctx.fillStyle='#501c30';ctx.fillRect(x-68,y+7,136,3);

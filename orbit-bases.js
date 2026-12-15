@@ -1,54 +1,5 @@
 'use strict';
-// Stations and landing pads share one equipment inventory, wallet and return point.
-function buildStations(first){
-  return sectors.map((def,sector)=>{
-    const obj=sector?first.clone():first;
-    const color=def.color;
-    if(sector){
-      scene.add(obj);
-      // Give each ring a separate set of lights without recolouring NEXUS.
-      const paints=new Map();
-      obj.traverse(m=>{
-        if(!m.material)return;
-        if(!paints.has(m.material)){
-          const mat=m.material.clone();
-          if(m.isSprite||mat.isMeshBasicMaterial)mat.color.setHex(color);
-          else mat.color.lerp(new T.Color(color),.19);
-          paints.set(m.material,mat);
-        }
-        m.material=paints.get(m.material);
-      });
-      const shell=group(obj);
-      const hoop=new T.TorusGeometry(150,2.6,6,72);
-      if(sector===1){
-        for(const side of [-1,1]){
-          const ring=mesh(shell,hoop,color,V(0,0,side*18),V(1,1,1),false);
-          ring.rotation.x=side*.48;
-        }
-      }else{
-        for(const r of [1.23,1.33]){
-          mesh(shell,hoop,color,V(),V(r,r,r),false);
-        }
-        for(let i=0;i<6;i++){
-          const spoke=group(shell);spoke.rotation.z=i*Math.PI/3;
-          box(spoke,0x5e5081,0,171,0,21,62,36);
-          halo(spoke,color,0,204,0,64);
-        }
-      }
-    }
-    obj.position.copy(spacePoint(def.at));
-    const yaw=[0,.58,-.52][sector],pitch=[0,-.22,.28][sector];
-    obj.rotation.set(pitch,yaw,0,'YXZ');
-    const exit=forward.clone().applyQuaternion(obj.quaternion);
-    return {name:def.name,sector,center:obj.position,r:0,obj,exit,color};
-  });
-}
-function renderStations(t,home){
-  for(const s of stations){
-    s.obj.visible=!home&&pos().distanceToSquared(s.center)<115000**2;
-    if(s.obj.visible)s.obj.rotation.z=t*[.08,-.075,.047][s.sector];
-  }
-}
+// Stations and landing pads share one inventory, wallet and checkpoint.
 function savedBase(){
   return places.find(base=>base.name===profile.checkpoint)??stations[0];
 }
@@ -61,7 +12,7 @@ function canVisit(){
 function visitPad(){
   if(mode!=='flight'||!canVisit())return;
   const p=environment(pos()).p;
-  dock(p.name+' 着陸台に入庫しました',p);
+  arriveAt(p);dock(p.name+' 着陸台に入庫しました',p);
 }
 function rememberBase(){
   const old=profile.checkpoint;
@@ -76,7 +27,7 @@ function rememberBase(){
   tone(410,940,.28);
 }
 function launch(){
-  prepareFlight();nav=places.indexOf(activeBase);
+  prepareFlight();nav=places.indexOf(activeBase);questDeparture();
   if(activeBase.pad){
     const p=activeBase;
     const seat=p.pad.top.clone().addScaledVector(p.entry,LEG_HEIGHT);
@@ -86,11 +37,7 @@ function launch(){
     if(profile.fuel>0)toggleLanding();
     return;
   }
-  const {exit,center}=activeBase;
-  pos().copy(center).addScaledVector(exit,1950);
-  player.quaternion.setFromUnitVectors(forward,exit);
-  clearMotion();
-  message('赤は敵対 ・ 黄は中立 ・ 水色は目的地');
+  beginLaunch(activeBase);
 }
 function courseList(sector){
   return planets.filter(p=>p.sector===sector).map(p=>{
@@ -120,7 +67,7 @@ function navPanel(){
 // side of the planet. Each subsequent leg is flown with the normal controller.
 let itinerary=null;
 function destination(base){
-  return base.pad?.top??base.center;
+  return base.pad?.top??base.mouth;
 }
 function makeItinerary(target){
   const here=pos().clone(),local=environment(here),legs=[];
@@ -130,13 +77,19 @@ function makeItinerary(target){
   const nearPad=local.p===target&&here.distanceTo(target.pad.top)<parkingHeight+1000&&
     here.clone().sub(target.pad.top).projectOnPlane(target.entry).length()<420;
   if(!nearPad){
+    for(const s of stations){
+      const local=portLocal(s,here);
+      if(local.length()<3400&&-local.z>1000&&Math.abs(local.x)<760){
+        start=s.approach.clone();if(s!==target)add(start,'exit');break;
+      }
+    }
     if(local.alt<parkingHeight){
       start=local.p.center.clone().addScaledVector(local.n,local.p.r+parkingHeight);
       add(start,'ascent');
     }
-    const end=target.pad?target.pad.top.clone().addScaledVector(target.entry,parkingHeight):target.center;
+    const end=target.pad?target.pad.top.clone().addScaledVector(target.entry,parkingHeight):target.approach;
     const avoid=planets.map(p=>({at:p.center,r:p.r+AIR_TOP+2600,buffer:6900}));
-    for(const s of stations)if(s!==target)avoid.push({at:s.center,r:1150,buffer:1900});
+    for(const s of stations)avoid.push({at:s.center,r:3190,buffer:2200});
     // The turning ship cuts the previous corner. Leave room for that
     // drift as well as for the rock's visible radius at cruising speed.
     for(const rock of solids)avoid.push({at:rock.pos,r:rock.r+1750,buffer:1850});
@@ -173,6 +126,9 @@ function steerToBase(dt){
     leg=route.legs[++route.index];delta=leg.point.clone().sub(pos());
   }
   const range=delta.length();
+  if(leg.kind==='colony'&&range<460){
+    enterBay(target,true);return;
+  }
   if(leg.kind==='final'&&range<1040&&speed<800){
     assist=false;
     toggleLanding();

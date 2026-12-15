@@ -1,6 +1,6 @@
 const games = [
   {id:"orbit-break", title:"ORBIT BREAK", genre:"3D宇宙戦闘", mobile:true,
-   desc:"12の惑星と3つのコロニーを巡る3D空戦。スクラップを売って愛機をカスタムしよう。", color:"#67faff"},
+   desc:"12惑星と3つのコロニーを巡る3D空戦。72種のパーツで愛機を組み、クエストや艦隊戦へ。", color:"#67faff"},
   {id:"bit-reboot-survivors", title:"BIT//REBOOT", genre:"サバイバル", mobile:true,
    desc:"ビットちゃんと一緒に、電脳回路を15分間生き延びろ。", color:"#45f5d1"},
   {id:"realm-diver", title:"Realm-Diver", genre:"3D探索RPG", mobile:true,

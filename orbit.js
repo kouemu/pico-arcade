@@ -43,6 +43,7 @@ const skills={
   '連射':[13,'5秒間発射間隔を半減'],'貫通弾':[8,'正面の機体を貫通する強化弾'],'衝撃波':[12,'周囲450mの機体に90ダメージ'],
   '加速':[10,'4秒間推力強化'],'燃料再生':[25,'燃料を150 L回復'],'急制動':[6,'即時停止・スロットル解除']
 };
+expandCatalog(parts,fees,skills);
 function stats(load){
   const out={skills:[]};
   load.forEach((id,i)=>{
@@ -188,21 +189,22 @@ function exhaust(parent,color,x,z,width){
 }
 function fighter(load,tint,paint){
   const [body,wing,tail,glass,gun,engine]=load,g=group(scene);
-  const ivory=paint??[0xe2edff,0x91a5c4,0x303c5e,0x26344f,0xd0ddeb,0xc59044][body],dark=0x172541;
-  tint??=[0xff5926,0xfdb03a,0x3af7ed,0xe64f9a,0x2c72ef,0xffe597][body];
+  const ivory=paint??[0xe2edff,0x91a5c4,0x303c5e,0x26344f,0xd0ddeb,0xc59044,0xf4efde,0x2c5362,0x5c668d,0xeee4cf,0x252e47,0x928b87][body],dark=0x172541;
+  tint??=[0xff5926,0xfdb03a,0x3af7ed,0xe64f9a,0x2c72ef,0xffe597,0x23cfaa,0xffb53e,0xff4636,0x3aa5c5,0xbc88ff,0xf3c651][body];
   const bodies=[
     [[-8,.06,.05],[-2,1,.72],[2,1.48,1],[4,1,.55]],
     [[-6,.61,.29],[-3,1.53,.91],[1,2,1.12],[5,1.76,.91]],
     [[-10,.04,.04],[-1,.76,.55],[2,1.17,.78],[4,.6,.38]],
     [[-6,.62,.15],[-1,3.4,.83],[3,5.5,.58],[5,2.3,.25]],
     [[-4,.29,.17],[-1,.98,.78],[3,1.32,.49],[4,.46,.21]],
-    [[-5,1.51,.64],[-3,2.7,1.34],[2,2.93,1.53],[5,2.6,1.23]]
+    [[-5,1.51,.64],[-3,2.7,1.34],[2,2.93,1.53],[5,2.6,1.23]],...hullProfiles
   ];
   finish(mesh(g,loft('h'+body,bodies[body]),ivory),'hull');
-  const canopy=mesh(g,loft('canopy',[[-4,.08,.06,.5],[-.6,.74,.56,1],[2,.58,.1,1]]),[0x12699c,0xffb142,0x2ef3bf,0xe752d4,0x293858,0x70e9ff][glass]);
+  const canopy=mesh(g,loft('canopy',[[-4,.08,.06,.5],[-.6,.74,.56,1],[2,.58,.1,1]]),[0x12699c,0xffb142,0x2ef3bf,0xe752d4,0x293858,0x70e9ff,0xff456f,0x629cdb,0x87ed62,0xff8141,0xbb8df6,0xc8ffff][glass]);
   finish(canopy,'glass');
-  canopy.scale.set([1,1.4,.84,.84,1.5,.67][glass],[1,1.23,.88,1.38,.99,.86][glass],[1,.82,1.32,.82,.79,1.45][glass]);
-  canopy.position.y=[.06,.27,-.08,.09,.05,.73][body];
+  canopy.scale.set([1,1.4,.84,.84,1.5,.67,1.2,.96,.84,1.12,.86,1.34][glass],[1,1.23,.88,1.38,.99,.86,1.14,1.26,1.21,1.13,1.23,1.16][glass],[1,.82,1.32,.82,.79,1.45,1.05,.91,.84,1.27,1.16,.97][glass]);
+  canopy.position.y=[.06,.27,-.08,.09,.05,.73,-.1,.56,.21,.29,-.03,.36][body];
+  if(glass>=6)extraCanopy(g,glass,canopy.position.y,tint,dark);
   if(glass===3)mesh(g,sphere,0xdd5cff,V(0,canopy.position.y+1.8,-.33),V(.85,.72,.88));
   if(glass===4)for(let i=-1;i<=1;i++)box(g,tint,i*.5,canopy.position.y+1.55,-.33,.14,.15,1.24);
   if(glass===5)box(g,dark,0,canopy.position.y+1.19,1.8,.39,.47,2.7);
@@ -212,7 +214,7 @@ function fighter(load,tint,paint){
     mesh(g,sphere,0x35ffd2,V(0,1.98,1.25),V(1.48,.17,.75));
   }
   // Recessed dorsal spine with a painted access cover.
-  const spine=[.95,1.13,.74,.66,.59,1.5][body];
+  const spine=[.95,1.13,.74,.66,.59,1.5,.56,1.18,.75,1.06,.61,1.22][body];
   box(g,dark,0,spine,2.63,.83,.22,2.5);
   box(g,tint,0,spine+.12,2.17,.62,.075,1.51);
   for(let j=0;j<3;j++)box(g,0x8199af,0,spine+.12,3.13+j*.25,.65,.055,.11);
@@ -222,9 +224,9 @@ function fighter(load,tint,paint){
     [[.65,3.2,.44],[6.9,2.1,.24],[9.6,1.5,.13]],
     [[.62,4,.27],[4.72,2.65,.18],[9,.5,.09]],
     [[.71,2,.32],[5,1.94,.24,1.35],[8.45,.91,.08,.58]],
-    [[.6,2.92,.28],[4.2,1.65,.13],[6.45,.2,.07]]
+    [[.6,2.92,.28],[4.2,1.65,.13],[6.45,.2,.07]],...wingProfiles
   ];
-  const sweep=[-.46,.36,-.19,-.65,.13,-.31][wing],span=wings[wing][2][0],wingZ=[0,1.5,.6,-.64,1.22,.44][wing];
+  const sweep=sweepAngles[wing],span=wings[wing].at(-1)[0],wingZ=wingRoots[wing];
   g.userData.jets=[];
   for(const sign of [-1,1]){
     const side=group(g);side.scale.x=sign;
@@ -253,10 +255,11 @@ function fighter(load,tint,paint){
       box(side,dark,1.25,1.55,2.1,1.15,.48,3.5);
       for(let k=0;k<5;k++)box(side,tint,1.25,1.8,.95+k*.54,.89,.05,.14);
     }
+    if(body>=6)airframeDetail(side,body,ivory,tint,dark);
     const foil=group(side);foil.rotation.y=sweep;foil.position.z=wingZ;
     finish(mesh(foil,loft('w'+wing,wings[wing],true),ivory),'wing');
     const bandY=wing===4?1.07:0,tipY=wing===4?.58:0;
-    const stripeLength=[2.64,1.79,4.25,2.75,2.5,1.86][wing];
+    const stripeLength=[2.64,1.79,4.25,2.75,2.5,1.86,2.48,1.95,2.41,1.96,3.85,1.94][wing];
     const stripe=box(foil,tint,span*.73,bandY,0,.56,.45,stripeLength);
     if(wing===4)stripe.rotation.z=-.21;
     box(foil,dark,span*.73-.48,bandY+.06,0,.13,.43,stripeLength+.25);
@@ -265,22 +268,30 @@ function fighter(load,tint,paint){
     const navLight=sign===1?0x52ffcc:0xff394f;
     box(foil,navLight,span,tipY,1.18,.33,.23,.33,false);
     halo(foil,navLight,span,tipY,1.33,1.64);
+    g.userData.tip=V(span,tipY,1.29).applyQuaternion(foil.quaternion).add(foil.position);
     if(wing===3)box(foil,tint,5.6,0,-1,.22,.41,1.95);
     if(wing===5)box(foil,dark,5.65,0,-1,.4,.42,3.58);
     if(wing===2)box(foil,tint,span,.42,.12,.25,1.2,2.6).rotation.z=-.35;
+    if(wing>=6)extraFoil(side,foil,wing,span,ivory,tint,dark);
     if(body===1)box(side,dark,2.6,0,2.7,1.3,1.5,4.56);
     if(body===2)box(side,tint,1.23,.04,-4.1,2.83,.15,.92).rotation.y=-.54;
     const gunPod=group(foil);gunPod.position.x=span*.59;if(wing===4)gunPod.position.y=1.15;gunPod.rotation.y=-sweep;
     box(gunPod,dark,0,-.23,0,.73,.72,3.9);
     if(gun===1)box(gunPod,tint,0,.12,-2.71,.26,.23,5.43);
-    const tubes=[1,2,3,2,4,1][gun];
+    const tubes=[1,2,3,2,4,1,1,2,1,5,3,2][gun];
+    if(gun>=6){
+      const c=shotStyle[parts[4][gun].name].color;
+      box(gunPod,dark,0,-.08,-1.26,gun===9?1.59:1.05,.94,gun===8?6.5:3.84);
+      box(gunPod,c,0,.44,-1.4,.31,.08,gun===8?5.96:3.39,false);
+      if(gun===6||gun===8||gun===11)mesh(gunPod,lip,c,V(0,-.1,-3.11),V(.81,.81,2.01),false);
+    }
     if(gun===5)box(gunPod,0xb580f9,0,0,-2.8,.89,.88,3.8);
     for(let j=0;j<tubes;j++){
       const x=(j-(tubes-1)*.5)*.32;
-      box(gunPod,gun===1?0x7287a3:tint,x,-.23,-2.62,.25,.27,[2,6.35,1.4,3.5,2.21,5.84][gun]);
+      box(gunPod,gun===1?0x7287a3:tint,x,-.23,-2.62,.25,.27,[2,6.35,1.4,3.5,2.21,5.84,4.22,3.63,6.41,1.54,3.17,4.96][gun]);
       box(gunPod,0xffbd79,x,-.23,2,.24,.24,.24,false);
     }
-    const dx=[1.66,2.03,1.59,1.42,2.15,1.68][engine];
+    const dx=[1.66,2.03,1.59,1.42,2.15,1.68,1.55,2.37,1.43,2.48,1.86,2.18][engine];
     box(side,dark,dx,0,1.24,1.36,1.42,6.83);
     box(side,ivory,dx,.69,1.2,1.19,.28,5.6);
     box(side,tint,dx,.86,1.22,.47,.09,3.72);
@@ -289,23 +300,28 @@ function fighter(load,tint,paint){
     box(side,0x7285a5,dx,-.13,-2.17,1.26,1.13,.17);
     box(side,0x091126,dx,-.14,-2.29,1.08,.82,.13);
     if(tail!==3){
-      const stabilizer=group(side);stabilizer.position.set([1.75,2.4,1.91,0,2.08,1.51][tail],.64,2.9);
-      stabilizer.rotation.z=-[.29,1.05,.09,0,.69,.03][tail];
-      const length=[2.32,3.52,2.85,0,3.75,2.39][tail];
+      const stabilizer=group(side);stabilizer.position.set([1.75,2.4,1.91,0,2.08,1.51,1.8,1.52,2.49,1.77,2.32,2.59][tail],.64,2.9);
+      stabilizer.rotation.z=-[.29,1.05,.09,0,.69,.03,.85,.08,.53,1.28,.21,.4][tail];
+      const length=[2.32,3.52,2.85,0,3.75,2.39,2.86,3.87,1.71,3.62,2.36,3.71][tail];
       const fin=mesh(stabilizer,loft('fin'+tail,[[0,1.33,.16],[length*.57,.95,.125],[length,.55,.075]],true),tint);
       fin.rotation.z=Math.PI/2;
       fin.rotation.x=.48;fin.position.z=-.34;
       box(stabilizer,dark,0,length*.864,length*.45-.32,.23,.24,1.16);
       box(stabilizer,ivory,0,length*.68,length*.35-.32,.29,.14,1.29);
+      if(tail>=6)extraTail(stabilizer,tail,length,tint,ivory,dark);
       if(tail===2)box(stabilizer,ivory,.69,2.53,.91,2.4,.19,1.46);
       if(tail===4)box(stabilizer,ivory,.23,2.9,1.2,.69,.31,2.75);
       if(tail===5)box(stabilizer,ivory,-.73,2.16,.73,1.65,.26,1.29);
     }
-    const color=[0x31cfff,0x64ffd8,0xff954f,0xccff52,0xe167ff,0xff3c58][engine];
-    for(const off of engine===1?[-.51,.51]:engine===4?[-.68,0,.68]:[0]){
-      const width=[.65,.43,.88,.53,.33,.78][engine];
-      const z=Math.max(body===5?5.75:4.91,[4.92,4.92,5.95,5.4,5.35,6.55][engine]);
+    const color=[0x31cfff,0x64ffd8,0xff954f,0xccff52,0xe167ff,0xff3c58,0xffec79,0xa0fae9,0xfa83ff,0x83b4ff,0x29ffa4,0xff7346][engine];
+    for(const off of [1,6,10].includes(engine)?[-.51,.51]:[4,9].includes(engine)?[-.68,0,.68]:[0]){
+      const width=[.65,.43,.88,.53,.33,.78,.49,.74,.85,.37,.47,.71][engine];
+      const z=Math.max([5,7,9,11].includes(body)?5.75:4.91,[4.92,4.92,5.95,5.4,5.35,6.55,6.43,5.38,6.09,5.93,5.66,6.71][engine]);
       if(engine===5)box(side,tint,dx,0,z-1.25,1.91,1.85,.55);
+      if(engine>=6){
+        box(side,ivory,dx+off,0,z-1.69,width*2.34,width*2.46,1.98);
+        box(side,color,dx+off,width*1.24,z-1.53,width*.92,.077,1.28,false);
+      }
       const x=dx+off;
       mesh(side,nozzle,0x172335,V(x,0,z-1.06),V(width*1.18,width*1.18,2.1));
       mesh(side,nozzle,0x8495ad,V(x,0,z-.74),V(width*1.24,width*1.24,.23));
@@ -698,7 +714,7 @@ function courseArchitecture(p,pt,emit){
   const route=p.course,style=p.arch;
   for(const [i,gate] of route.gates.entries()){
     const {pos,dir,lateral,normal}=gate;
-    if(pos.distanceToSquared(pt)>13300**2)continue;
+    if(pos.distanceToSquared(pt)>57000**2)continue;
     const rotation=new T.Quaternion().setFromRotationMatrix(new T.Matrix4().lookAt(V(),dir,normal));
     const point=(side,above,along=0)=>pos.clone().addScaledVector(lateral,side).addScaledVector(normal,above).addScaledVector(dir,along);
     const block=(type,x,y,a,b,d,solid=true,z=0)=>emit(type,point(x,y,z),rotation,V(a,b,d),solid);
@@ -809,6 +825,7 @@ function trackProgress(old){
     if(cross.distanceTo(gate.pos)>gate.size)continue;
     if(index===0){activeRoute=route;startTime=clock;finishTime=0}
     nextGate=index+1;
+    recordGate(p,nextGate,clock-startTime);
     tone(580+50*index,1250,.24);
     if(nextGate===route.gates.length){
       finishTime=clock-startTime;
@@ -1105,12 +1122,14 @@ function sanctuary(site,build,random){
   }
 }
 const neighborhoods=[harbor,foundry,sanctuary];
+const skyline=makeSkyline();
 function urbanize(pt){
   if(cityAnchor.distanceToSquared(pt)<850**2)return;
   cityAnchor.copy(pt);towerIndex.clear();blocks.forEach(m=>m.count=0);
   const {p,alt}=environment(pt);
-  town.visible=alt<AIR_TOP+5000;
+  skyline.count=0;distantHazards.length=0;town.visible=alt<62000;
   if(!town.visible){districtCache.clear();return}
+  resetSkyline(p);
   prepareShadows(p,pt);
   styleDistrict(p);
   const m=new T.Matrix4(),style=p.arch;
@@ -1124,12 +1143,17 @@ function urbanize(pt){
     const batch=blocks[i];
     // Beyond the local collision zone, keep the skyline but omit small trim.
     const range=pos.distanceToSquared(pt);
-    if((range>7800**2&&size.y<440&&size.x<295)||(range>4800**2&&!solid&&size.y<24))return;
+    if((range>9500**2&&size.y<240&&size.x<240)||(range>4800**2&&!solid&&size.y<24))return;
+    if(range>18500**2&&size.y<650&&size.x<400)return;
     if(batch.count>=batch.instanceMatrix.count)return;
     batch.setMatrixAt(batch.count++,m.compose(pos,q,size));
     if(!solid)return;
     if(size.y>220&&size.x>80)castFootprint(p,pos.clone().addScaledVector(V(0,1,0).applyQuaternion(q),-.44*size.y),size.x,size.y);
-    if(range>(8650+size.y*.5)**2)return;
+    if(range>((size.y>850||size.x>500?14200:8650)+size.y*.5)**2){
+      if(range<37000**2&&size.y>400)
+        distantHazards.push({center:pos,axis:up.clone().applyQuaternion(q),height:size.y/2,r:Math.max(size.x,size.z)*.5});
+      return;
+    }
     const half=size.clone().multiplyScalar(.5),b={type:i,pos,half,rotation:q,inverse:q.clone().invert()};
     const axes=new T.Matrix3().setFromMatrix4(new T.Matrix4().makeRotationFromQuaternion(q));
     axes.elements=axes.elements.map(Math.abs);
@@ -1143,9 +1167,16 @@ function urbanize(pt){
     }
   }
   courseArchitecture(p,pt,emitBlock);
+  const vertical=pt.clone().sub(p.center).normalize();
   for(const site of p.sites){
-    const {id,origin,east,north}=site;
-    if(origin.distanceToSquared(pt)>12800**2)continue;
+    const {origin,east,north}=site;
+    const range=origin.distanceTo(pt);
+    if(range>62500)continue;
+    if(range>15300){
+      const projected=(origin.x-p.center.x)*vertical.x+(origin.y-p.center.y)*vertical.y+(origin.z-p.center.z)*vertical.z;
+      if(projected>0)distantBuildings(p,site,range,m);
+      continue;
+    }
     entries=districtCache.get(site);
     if(entries){
       nextCache.set(site,entries);
@@ -1153,10 +1184,7 @@ function urbanize(pt){
       continue;
     }
     entries=[];nextCache.set(site,entries);
-    let state=7919+id*6517;
-    const next=()=>{state=state*16807%2147483647;return state/2147483647};
-    if(p.id<3)neighborhoods[style](site,build,next);
-    else frontierCity(p,site,build,next);
+    districtBuildings(p,site,build);
     function build(x,z){
       const n=origin.clone().addScaledVector(east,x).addScaledVector(north,z).sub(p.center).normalize();
       const center=p.center.clone().addScaledVector(n,p.r+p.surface(n));
@@ -1174,57 +1202,10 @@ function urbanize(pt){
     }
   }
   districtCache=nextCache;footprints.needsUpdate=true;
+  skyline.instanceMatrix.needsUpdate=true;
   for(const b of blocks){b.instanceMatrix.needsUpdate=true}
 }
-const port=group(scene);port.scale.setScalar(8);
-for(let i=0;i<32;i++){
-  const pier=group(port);pier.rotation.z=i*Math.PI/16;
-  const size=i%4===0?64:24;
-  box(pier,0x485e83,0,110,0,12,21,size);
-  for(const sign of [-1,1]){
-    box(pier,0x7ccfff,0,110,sign*size/2,9,14,1,false);
-    box(pier,0x184879,0,160,sign*19,9,69,2);
-    for(let j=0;j<7;j++){
-      box(pier,0x6576a0,0,130+j*9.6,sign*20.2,9.2,.68,.75);
-      box(pier,0x344f7d,0,135+j*9.6,sign*20.04,.54,9,.65);
-    }
-    box(pier,0x5c7392,0,108,sign*(size/2+.75),11,1.45,1.5);
-    box(pier,0xf6c475,0,194,sign*19,10,2,3,false);
-  }
-}
-
-for(const r of [86,101,129]){
-  mesh(port,new T.TorusGeometry(r,r===101?13:3,8,64),r===101?0x909cba:0x3bf6ff,V(),V(1,1,1),r===101);
-}
-for(let i=0;i<12;i++){
-  const arm=group(port);arm.rotation.z=i*Math.PI/6;
-  box(arm,0x334465,0,121,0,21,69,25);
-  box(arm,0xff9638,0,137,0,23,13,27,false);
-  for(const sign of [-1,1]){
-    for(let j=0;j<4;j++)box(arm,0x8ba4c9,0,104+j*5.8,sign*13,18,2.6,1.6);
-    box(arm,0x42d6ff,0,92,sign*14,15,2.6,2.9,false);
-  }
-  halo(arm,0x33eeff,0,89,14,36);
-}
-// Keep the colony's solar arrays, rim plates and docking lamps in local space
-// so the whole ring can rotate while hundreds of panels share a few draws.
-port.updateMatrixWorld();
-const portParts=new Map(),portInverse=port.matrixWorld.clone().invert();
-port.traverse(m=>{
-  if(!m.isMesh||m.geometry!==cube)return;
-  if(!portParts.has(m.material))portParts.set(m.material,[]);
-  portParts.get(m.material).push(m);
-});
-for(const [mat,list] of portParts){
-  const batch=new T.InstancedMesh(cube,mat,list.length);
-  list.forEach((m,i)=>{
-    batch.setMatrixAt(i,new T.Matrix4().multiplyMatrices(portInverse,m.matrixWorld));
-    m.removeFromParent();
-  });
-  port.add(batch);
-}
-portParts.clear();
-const stations=buildStations(port);
+const stations=buildStations();
 const rockGroup=group(scene),rocks=new T.DodecahedronGeometry(1,0);
 for(let i=0;i<144;i++){
   // Spread the obstacle budget over all three sectors. Keep the
@@ -1284,7 +1265,7 @@ function atmosphere(){
   horizon.material.uniforms.zenith.value.copy(p.air);
   horizon.material.uniforms.climate.value=p.biome;
   horizon.material.uniforms.normalUp.value.copy(n);
-  scene.background.copy(base).lerp(p.air,air);scene.fog.color.copy(scene.background).lerp(new T.Color(0xfffaf2),.52*air);scene.fog.density=.000163*air;
+  scene.background.copy(base).lerp(p.air,air);scene.fog.color.copy(scene.background).lerp(new T.Color(0xfffaf2),.52*air);scene.fog.density=.000059*air;
   sky.position.copy(cam.position);sky.visible=air<.999;stardust.material.opacity=1-air;
   sprites[0x87caff].opacity=1-air;
   for(const b of planets){
@@ -1316,15 +1297,23 @@ function message(s){notice=s;until=clock+2.6}
 function hurt(d,scrape=false){
   if(crash||effect['バリア']>clock||clock-hitAt<.7)return false;
   if(effect['軽減装甲']>clock)d=Math.ceil(d*.5);
+  if(effect['位相装甲']>clock)d=Math.min(d,4);
   shake=scrape?.22:1;profile.hp=Math.max(0,profile.hp-d);hitAt=clock;tone(135,24,.36,.17);
-  if(!scrape)controlHit(d);
+  if(!scrape&&!(effect['姿勢固定']>clock))controlHit(d);
   return true;
 }
 function use(i){
   const k=profile.slots[i];
   if(cool[k]>clock||crash||landing.mode==='lift')return;
-  if(isParked()&&['加速','急制動','緊急上昇'].includes(k)){message('離陸後に使用できます');return}
-  if(onApproach()&&['加速','急制動','緊急上昇'].includes(k))cancelApproach();
+  const motion=['加速','急制動','緊急上昇','瞬間加速','重力相殺','急反転','巡航点火','回生制動','小回り'].includes(k);
+  if(isParked()&&motion){message('離陸後に使用できます');return}
+  if(k==='資源変換'&&profile.cargo<5){message('変換にはスクラップが5個必要です');return}
+  if(k==='巡航点火'&&environment(pos()).alt<AIR_TOP){message('大気圏を出てから使えます');return}
+  if(k==='追尾光弾'&&!seekingTarget()){message('機首を敵対目標に向けてください');return}
+  if(motion){
+    if(profile.fuel<=0&&k!=='回生制動'&&k!=='急制動'){message('燃料不足');return}
+    assist=false;if(onApproach())cancelApproach();
+  }
   cool[k]=clock+skills[k][0];message(k);tone(370,990,.32);
   switch(k){
     case '照準拡張':case '横滑り抑制':effect[k]=clock+7;break;
@@ -1345,6 +1334,7 @@ function use(i){
     case '貫通弾':shoot(player,spec,{pierce:true});break;
     case '衝撃波':for(const e of enemies)if(e.obj.position.distanceTo(pos())<450)strike(e,90);break;
     case '広域回収':effect[k]=clock+1;break;
+    default:extraSkill(k,i);
   }
 }
 // Reuse the light and expanding shock front for overlapping hits.
@@ -1387,6 +1377,7 @@ function damageRock(rock,amount){
     batch.setMatrixAt(i,hidden);batch.instanceMatrix.needsUpdate=true;
   }
   solids.splice(solids.indexOf(rock),1);
+  questEvent(rock.junk?'junk':'rock');
   for(let i=0;i<19;i++){
     const dir=direction(),r=rock.r;
     const m=mesh(scene,rock.junk?cube:rocks,i%3?0x9d827c:0xff9e48,rock.pos.clone().addScaledVector(dir,.49*r),V().setScalar(r*(.045+.10*rng())),i%3!==0);
@@ -1402,7 +1393,7 @@ function rockAt(point,radius){
   }
 }
 function obstacle(point,radius){
-  const wall=nearbyBuilding(point,radius);
+  const wall=nearbyBuilding(point,radius)||portWall(point,radius);
   if(wall)return wall;
   const rock=rockAt(point,radius);
   if(rock)return point.clone().sub(rock.pos).normalize();
@@ -1426,8 +1417,7 @@ function addTrail(air,dt){
     line.material.opacity=opacity;
     if(trailTick>=1/120){
       coords.copyWithin(3,0,coords.length-3);
-      const wing=profile.load[1];
-      const tip=V(sign*[7.2,6.7,9.4,7.2,8.35,6.15][wing],wing===4?.58:0,[4.5,.15,3.4,5.7,1.25,3.56][wing]);
+      const tip=player.userData.tip.clone();tip.x*=sign;
       tip.applyQuaternion(player.quaternion).add(pos()).toArray(coords);
       line.geometry.attributes.position.needsUpdate=true;
       line.geometry.setDrawRange(0,Math.min(36,Math.floor((clock-launchAt)*120)+1));
@@ -1446,6 +1436,9 @@ function fly(dt){
   const key=k=>+!!keys[k],a=key('KeyS')-key('KeyW'),b=key('KeyA')-key('KeyD'),c=key('KeyQ')-key('KeyE');
   const env=environment(pos()),old=pos().clone(),damp=T.MathUtils.damp;
   urbanize(pos());
+  if(effect['自己再生']>clock&&effect.nextRestore<=clock){
+    effect.nextRestore=clock+.5;profile.hp=Math.min(spec.hp,profile.hp+4);
+  }
   const boost=effect['加速']>clock;
   if(profile.fuel<=0){
     throttle=0;assist=false;
@@ -1471,7 +1464,7 @@ function fly(dt){
     velocity.addScaledVector(nose,next);
     // Keep each world's gravity, with slightly less automatic compensation.
     const drag=(.26+throttle*.66)*T.MathUtils.lerp(1,GRAVITY_DRAG,env.air);
-    fall.addScaledVector(env.n,-env.gravity*dt).multiplyScalar(Math.exp(-drag*dt));
+    fall.addScaledVector(env.n,effect['重力相殺']>clock?0:-env.gravity*dt).multiplyScalar(Math.exp(-drag*dt));
     descentBrake(env,dt);
   }else{
     cruise=damp(cruise,0,4,dt);assistedMotion(env,dt);
@@ -1510,29 +1503,39 @@ function formationShip(load,tint,paint){
   for(const sign of [-1,1]){
     const side=group(far);side.scale.x=sign;
     const foil=mesh(side,shapes['w'+wing],paint??0x91a6bd);
-    foil.rotation.y=[-.46,.36,-.19,-.65,.13,-.31][wing];
-    foil.position.z=[0,1.5,.6,-.64,1.22,.44][wing];
+    foil.rotation.y=sweepAngles[wing];
+    foil.position.z=wingRoots[wing];
   }
   full.visible=false;ship.userData={full,far};
   return ship;
 }
-function shoot(obj,s,{pierce=false,salvo=false,dir=null,source=null,target:rival=null}={}){
+function shoot(obj,s,{pierce=false,salvo=false,seek=false,breaker=false,dir=null,source=null,target:rival=null}={}){
   const mine=obj===player,origin=obj.position.clone();
   // Cruise can exceed the original bolt speed. Retain the ship's forward velocity.
-  const v=mine?4650+Math.max(0,velocity.dot(facing())):2160;
+  const style=shotStyle[s.gun]??{},converge=mine&&effect['収束射撃']>clock;
+  const track=seek?seekingTarget():null;
+  const v=mine?4650*(style.pace??1)+Math.max(0,velocity.dot(facing())):s.turret?2990:2160;
+  const reach=(style.reach??1)*(converge?1.3:1);
   let aim=dir||facing();
   if(mine){
     let best=effect['照準拡張']>clock?.925:.982,target;
     for(const e of enemies){
       const diff=e.obj.position.clone().sub(origin),score=diff.clone().normalize().dot(aim);
-      if(score>best&&diff.length()<4150&&e.hp>0){best=score;target=e}
+      if(e.hp<=0||e.depart||diff.length()>4150*reach)continue;
+      if(e.capital){
+        // Preserve the chosen impact point on large ships.
+        const end=origin.clone().addScaledVector(aim,Math.min(v*1.17*reach,8000));
+        if(hullIntersection(e,origin,end,0)){best=1;target=null;break}
+      }
+      if(score>best){best=score;target=e}
     }
     for(const rock of solids){
       const d=rock.pos.clone().sub(origin),range=d.length();
-      if(range>5350)continue;
+      if(range>5350*reach)continue;
       const score=d.normalize().dot(facing());
       if(score>Math.max(.994,best)){best=score;target=null;aim=d}
     }
+    if(track)target=track;
     if(target){
       const d=target.obj.position.clone().sub(origin);
       aim=d.addScaledVector(target.vel,d.length()/v).normalize();
@@ -1546,41 +1549,45 @@ function shoot(obj,s,{pierce=false,salvo=false,dir=null,source=null,target:rival
   // Keep the two teams on the bolt until impact. A late hit after a change
   // of target or the shooter's destruction still has the right owner.
   const targetTeam=rival?.team??null;
-  const color=mine?(pierce?0xffbf42:0x54faff):rival&&!source.raider?0xffc445:0xff435e;
-  const damage=pierce?160:mine?Math.round(s.damage*(effect['高出力']>clock?1.6:1)):
+  const color=mine?(breaker?0xff914d:seek?0xbaff64:pierce?0xffbf42:style.color??0x54faff):rival&&!source.raider?0xffc445:0xff435e;
+  const damage=pierce?160:seek?118:breaker?96:mine?Math.round(s.damage*(effect['高出力']>clock?1.6:1)):
     Math.ceil(s.damage*(rival?.43:.29));
-  const angles=salvo?[-.18,-.12,-.06,0,.06,.12,.18]:pierce?[0]:s.gun==='スプレー'?[-.042,0,.042]:s.gun==='ツイン'?[0,0]:[0];
+  const angles=salvo?[-.18,-.12,-.06,0,.06,.12,.18]:seek||breaker||pierce?[0]:style.arcs??[0];
+  pierce=pierce||mine&&effect['貫通連射']>clock;
   angles.forEach((angle,index)=>{
-    const d=aim.clone().applyAxisAngle(up.clone().applyQuaternion(obj.quaternion),angle);
-    const m=mesh(scene,cube,color,origin,rival?V(4.5,4.5,89):V(pierce?4:1.35,1.35,44),false);
+    const d=aim.clone().applyAxisAngle(up.clone().applyQuaternion(obj.quaternion),converge&&!salvo?angle*.08:angle);
+    const m=mesh(scene,cube,color,origin,s.turret?V(6,6,115):rival?V(4.5,4.5,89):V(pierce||breaker?4:1.35,breaker?4:1.35,44),false);
     if(angles.length===2)m.position.addScaledVector(V(1,0,0).applyQuaternion(obj.quaternion),index?4:-4);
     m.quaternion.setFromUnitVectors(forward,d);
-    halo(m,mine?0x34cfff:color,0,0,0,rival?4:.8);
-    shots.push({m,mine,source,targetTeam,d,v,pierce,hit:new Set(),life:mine?1.17:1.65,damage});
+    halo(m,color,0,0,0,s.turret?5:rival?4:.8);
+    shots.push({m,mine,source,targetTeam,d,v,pierce,track,breaker,hit:new Set(),life:mine?seek?1.95:1.17*reach/(style.pace??1):s.turret?2.12:1.65,damage});
   });
 }
-function strike(e,d,source=null){
+function strike(e,d,source=null,hit=null){
   const team=e.team;
   if(e.hp<=0||team===source)return;
   if(!source){
-    if(!team.hostile)message('中立編隊が自機に敵対しました');
+    if(hit&&e.capital&&team.raider&&team.order?.kind==='raid')questEvent('raid');
+    if(!team.hostile)message((team.armada?'中立艦隊':'中立編隊')+'が自機に敵対しました');
     team.hostile=team.detected=true;
     team.focusUntil=clock+5;
     tone(230,120,.09);
   }else if(!team.raider&&team.counter!==source){
     team.counter=source;
-    if(!team.hostile)message('中立編隊が反撃を開始');
+    if(!team.hostile)message((team.armada?'中立艦隊':'中立編隊')+'が反撃を開始');
   }
-  e.hp-=d;
-  flash(e.obj.position,e.hp<=0?142:42,e.hp<=0?0xff8227:0xffda78);
+  e.hp-=e.capital?sectionDamage(e,hit,d,!source):d;
+  flash(hit?.point??e.obj.position,e.hp<=0?142:42,e.hp<=0?0xff8227:0xffda78);
   if(e.hp>0)return;
   if(!source){
     profile.kills++;
-    message('撃墜 ＋1 ｜ 緑の破片に接近して回収');
+    if(!e.capital&&team.raider)questEvent('hunt');
+    message((e.capital?e.name+'撃沈':'撃墜')+' ＋1 ｜ 緑の破片に接近して回収');
   }else if(!enemies.some(other=>other.team===team&&other.hp>0)){
-    message((team.raider?'襲撃編隊':'航行編隊')+'が全滅　｜　スクラップ回収可能');
+    message((team.raider?'襲撃':'航行')+(team.armada?'艦隊':'編隊')+'が全滅　｜　スクラップ回収可能');
   }
   tone(110,21,.65,source?clamp(135/e.obj.position.distanceTo(pos()),.008,.13):.22);
+  if(e.capital){destroyCapital(e);return}
   e.obj.remove(e.obj.userData.far);
   e.obj.userData.full.visible=true;
   e.obj.updateMatrixWorld();
@@ -1600,30 +1607,43 @@ function strike(e,d,source=null){
 function updateObjects(dt){
   for(const s of shots){
     if(!s.mine&&!s.targetTeam&&effect['防空パルス']>clock){s.life=0;continue}
+    const slow=!s.mine&&!s.targetTeam&&effect['低速フィールド']>clock;
     s.life-=dt;
-    const previous=s.m.position.clone(),pt=s.m.position.addScaledVector(s.d,s.v*dt);
+    if(s.track&&s.track.hp>0&&!s.track.depart){
+      const target=s.track.obj.position.clone().sub(s.m.position);
+      target.addScaledVector(s.track.vel,target.length()/s.v).normalize();
+      s.d.lerp(target,1-Math.exp(-dt*14)).normalize();s.m.quaternion.setFromUnitVectors(forward,s.d);
+    }
+    const previous=s.m.position.clone(),pt=s.m.position.addScaledVector(s.d,s.v*dt*(slow?.19:1));
     const line=new T.Line3(previous,pt),nearest=V();
     if(environment(pt).clearance<0||nearbyBuilding(pt,1)){s.life=0;continue}
     const rock=rockAt(pt,1)||((s.v*dt>55)&&solids.find(r=>
       Math.abs(pt.x-r.pos.x)<r.r+s.v*dt&&line.closestPointToPoint(r.pos,true,nearest).distanceToSquared(r.pos)<(r.r+1)**2));
     if(rock){
-      if(s.mine)damageRock(rock,s.damage);
+      if(s.mine)damageRock(rock,s.damage*(s.breaker?5:1));
       s.life=0;continue;
     }
     if(s.mine||s.targetTeam){
+      const hits=[];
       for(const e of enemies){
         if(e.hp<=0||s.hit.has(e)||(s.targetTeam&&e.team!==s.targetTeam))continue;
-        if(line.closestPointToPoint(e.obj.position,true,nearest).distanceToSquared(e.obj.position)>=46**2)continue;
-        strike(e,s.damage,s.source);s.hit.add(e);
+        const center=e.obj.position;
+        if(line.closestPointToPoint(center,true,nearest).distanceToSquared(center)>=(e.radius??46)**2)continue;
+        const hit=e.capital?hullIntersection(e,previous,pt,2):{t:line.closestPointToPointParameter(center,true)};
+        if(hit)hits.push({e,hit});
+      }
+      for(const {e,hit} of hits.sort((a,b)=>a.hit.t-b.hit.t)){
+        strike(e,s.damage*(s.breaker&&e.capital?3:1),s.source,hit);
+        s.hit.add(e);
         if(!s.pierce){s.life=0;break}
       }
-    }else if(pt.distanceTo(pos())<23){hurt(s.damage);s.life=0}
+    }else if(line.closestPointToPoint(pos(),true,nearest).distanceToSquared(pos())<23**2){hurt(s.damage);s.life=0}
   }
   for(const a of [sparks,scraps])for(const s of a){
     s.life-=dt;s.m.rotateX(2*dt);s.m.rotateY(1.4*dt);
     s.m.position.addScaledVector(s.vel,dt);s.vel.multiplyScalar(Math.exp(-dt*1.9));
-    if(a===scraps&&s.m.position.distanceTo(pos())<(effect['広域回収']>clock?800:116)&&profile.cargo<spec.hold){
-      s.life=0;profile.cargo++;tone(750,1450,.22);message('スクラップ回収  '+profile.cargo+' / '+spec.hold);
+    if(a===scraps&&s.m.position.distanceTo(pos())<(effect['広域回収']>clock?800:effect['回収ドローン']>clock?540:116)&&profile.cargo<spec.hold){
+      s.life=0;profile.cargo++;questEvent('salvage');tone(750,1450,.22);message(profile.cargo>=spec.hold?'積載上限に到達':'スクラップ回収　計 '+profile.cargo+' 個');
     }
   }
   for(const a of [shots,sparks,scraps,enemies])for(let i=a.length-1;i>=0;i--){
@@ -1633,6 +1653,7 @@ function updateObjects(dt){
 
 const places=[stations[0],...planets,...stations.slice(1)];
 let activeBase=savedBase(),courseSector=activeBase.sector;
+initQuests();
 let assist=false,category=0,choice=0,saveAt=0;
 function label(str,x,y,color='#f4fcff',size=13,align='left'){
   ctx.font='bold '+size+'px Consolas,monospace';ctx.textAlign=align;ctx.fillStyle=color;
@@ -1719,22 +1740,24 @@ function drawSight(env){
   ctx.strokeStyle=effect['バリア']>clock?green:cyan;ctx.lineWidth=2;ctx.beginPath();
   for(let i=0;i<4;i++)ctx.arc(x,y,21,i*1.571+.28,i*1.571+1.29);
   ctx.stroke();ctx.fillStyle='white';ctx.fillRect(x-2,y-2,4,4);
+  sectionSight(x,y);
 }
 function drawHud(){
   slipstream();
   const env=environment(pos()),mini=w<690||h<490,touch=matchMedia('(any-pointer:coarse)').matches;
   landingButton(env,touch);
   if(crash){crashHud();return}
+  if(rail){railHUD(mini);return}
   const width=mini?112:164,fs=mini?11:14;
   ctx.fillStyle='#041329a6';ctx.fillRect(9,9,width+20,88);
   function gauge(name,v,max,y,c,decimals=0){
-    label(name+' '+v.toFixed(decimals)+'/'+max+(decimals?' L':''),18,y,c,fs);
+    label(name+' '+(decimals?v.toFixed(decimals)+' L':Math.ceil(v/max*100)+'%'),18,y,c,fs);
     ctx.fillStyle='#385069';ctx.fillRect(18,y+5,width,4);ctx.fillStyle=c;ctx.fillRect(18,y+5,width*v/max,4);
   }
   gauge('耐久',profile.hp,spec.hp,27,profile.hp<40?red:cyan);
   gauge('燃料',profile.fuel,spec.fuel,55,profile.fuel<spec.fuel*.2?red:amber,2);
-  label('積載 '+profile.cargo+'/'+spec.hold,18,88,green,fs);
-  patrolReadout(mini);
+  label('積荷 '+profile.cargo+'  '+Math.ceil(profile.cargo/spec.hold*100)+'%',18,88,profile.cargo>=spec.hold?amber:green,fs);
+  patrolReadout(mini);questHud(mini,env);
   const center=w<380?Math.max(185,w/2):w/2;
   ctx.fillStyle='#04132988';
   ctx.fillRect(center-(mini?44:68),10,mini?88:136,41);
@@ -1742,12 +1765,9 @@ function drawHud(){
   label(isParked()?'接地  0 m/s':env.alt<AIR_TOP?'対地 '+Math.round(env.clearance)+' m':'撃墜 '+profile.kills,center,45,'white',fs,'center');
   if(isParked()){parkedHud(env,mini,touch);return}
   const n=places[nav],d=pos().distanceTo(destination(n));
-  for(const s of stations){
-    const range=pos().distanceTo(s.center);
-    if(s!==n&&range<36000)marker(s.center,s.name+' '+(range/1000).toFixed(1)+' km',cyan,9);
-  }
+  const bayMarked=bayMarkers(n,mini);
   if(!onApproach()){
-    if(assist||!n.pad||d>PAD_RANGE)marker(assist&&itinerary?itinerary.legs[itinerary.index].point:destination(n),'',cyan,11,true);
+    if((assist||!n.pad||d>PAD_RANGE)&&!bayMarked)marker(assist&&itinerary?itinerary.legs[itinerary.index].point:destination(n),'',cyan,11,true);
     courseHUD(env,mini);
   }
   landingBeacon(env,mini);
@@ -1759,6 +1779,7 @@ function drawHud(){
   }
   for(const e of enemies){
     const dist=pos().distanceTo(e.obj.position),hostile=e.team.hostile;
+    if(e.capital){capitalMarker(e,dist,hostile?red:amber,mini);continue}
     const detail=dist<(e.rival?1400:3100);
     marker(e.obj.position,detail?Math.round(dist)+'m '+Math.ceil(e.hp/e.s.hp*100)+'%':'',hostile?red:amber,clamp(11500/dist,7,25),hostile&&e.team.detected&&!e.rival);
   }
@@ -1796,9 +1817,9 @@ function screen(id,html){
 function title(){
   activeBase=savedBase();
   player.position.set(0,0,0);
-  screen('title',`<section><small>◢　PICO ARCADE　 /　 FLIGHT 05</small>
+  screen('title',`<section><small>◢　PICO ARCADE　 /　 FLIGHT 06</small>
     <h1>ORBIT<br><em>BREAK</em></h1>
-    <p>大気圏を越え、12の惑星を翔けろ。<br>敵編隊を撃破し、スクラップで愛機を強化しよう。</p>
+    <p>大気圏を越え、12の惑星を翔けろ。<br>15拠点で依頼を受け、愛機を仕立てて艦隊戦へ。</p>
     <div class="row"><button class="primary" id="start">出撃　▶</button>
     <button id="hangar">格納庫</button><button id="help">操作方法</button></div>
     <p><small>${baseName(activeBase)}　 /　 ${profile.credits} CR　 /　 ${profile.kills} KILLS</small></p></section>`);
@@ -1831,12 +1852,12 @@ function prepareFlight(){
   flightReset();activeRoute=null;nextGate=0;finishTime=0;
   player.position.set(0,0,-1950);player.rotation.set(0,0,0);clearMotion();
   speed=0;throttle=profile.fuel?.57:0;fall.setScalar(0);assist=false;nav=0;hitAt=-5;effect={};
-  firstSpaceWave=true;waveAt=clock+14+22*rng();
+  waveAt=clock+14+22*rng();
   resume();
 }
 function courseLaunch(id){
   const course=planets[id].course;
-  prepareFlight();nav=places.indexOf(planets[id]);
+  prepareFlight();questDeparture(true);nav=places.indexOf(planets[id]);
   pos().copy(course.entry);
   const towards=course.gates[0].pos.clone().sub(pos()).normalize().addScaledVector(course.n,.058).normalize();
   player.quaternion.setFromRotationMatrix(new T.Matrix4().lookAt(V(),towards,course.n));
@@ -1855,13 +1876,18 @@ function help(home){
   <p><b>L　着陸／離陸</b>　対地高度3,500 m以下、速度850 m/s以下で「着陸補助」を使えます。各コースの出発点の下には着陸台があります。矢印は機首を基準にした着陸台の方向、距離は水平方向のずれです。もう一度 L を押すか、操縦やスロットル操作で解除します。</p>
   <p>手動でも平らな陸地に着陸できます。機体を水平にして減速し、スロットルを13%以下に。脚を展開して降下速度を抑えます。水面・溶岩・急斜面には着陸できません。駐機中は WASD で視点移動、L または ↑（スマホは＋）で離陸します。</p>
   <p><b>B　格納庫</b>　着陸台で駐機中に B または「格納庫」を押すと入庫できます。3つの軌道コロニーと12の着陸台はどこでも給油、修理、スクラップ売却、装備の交換とセーブが可能です。普通の地面からは入庫できません。</p>
-  <p><b>被弾と衝突</b>　被弾すると一時的に操舵が鈍り、機体が傾きます。大気圏では降下しやすいので、早めに機首を上げましょう。かすった場合は跳ね返らず、耐久が減ります。正面衝突で大破するとバリア中でも積荷を失い、コロニーに帰還します。</p>
+  <p><b>被弾と衝突</b>　被弾すると一時的に操舵が鈍り、機体が傾きます。大気圏では降下しやすいので、早めに機首を上げましょう。かすった場合は跳ね返らず、耐久が減ります。正面衝突で大破するとバリア中でも積荷を失い、セーブ地点に帰還します。</p>
+  <p><b>クエスト</b>　各格納庫で最大3件を同時に受注できます。進捗は自動保存され、達成後はどの格納庫でも報酬を受け取れます。輸送では通常出撃し、目的地の格納庫に入ってください。航行メニューから依頼の目的地を選ぶこともできます。</p>
+  <p><b>艦隊に会うには</b>　NEXUS の「護送船団の航跡」、HELIX の「孤立した飛行隊」、SOLIS の「双艦隊の激突」のいずれかを受け、発注元から通常出撃します。発進後は速度を控えて、約12秒後に現れる両陣営を探しましょう。</p>
+  <p><b>パーツ選択</b>　同じ種類のパーツを D・C・B・A・S の5段階で比較できます。S が最も高い評価です。矢印は装備中のパーツからの変化です。機体全体の評価は、カード下の「機体全体の評価」から確認できます。</p>
   <p><b>宇宙の編隊戦</b>　赤の襲撃編隊は自機や中立編隊を狙います。黄色の中立編隊は攻撃してきた相手にだけ反撃します。自機が中立機に攻撃を当てると、その編隊全体が自機に敵対します。大気圏内に出現するのは中立編隊だけです。</p>
-  <p>編隊戦が始まると左上に双方の機数と各機の耐久が表示されます。緑のスクラップは誰が撃墜したものでも116m以内で回収できます。撃墜数は自分がとどめを刺したときだけ増えます。</p>
+  <p><b>宇宙艦隊</b>　空母は艦載機を発進させ、護衛艦は上下の砲台で応戦します。艦橋は弱点で、外装は頑丈です。格納庫を破壊すると発艦を止め、推進器を損傷させると減速します。砲台は個別に停止できます。</p>
+  <p>交戦中は左上に双方の残存数と、編隊の3機または艦隊の3隻の耐久が表示されます。緑のスクラップは誰が撃墜したものでも116m以内で回収できます。撃墜数は自分がとどめを刺したときだけ増えます。</p>
   <p>格納庫の「コースへ出撃」から各惑星のスタート地点へ直行できます。光るリングを順に10個通過すると記録を保存します。燃料と耐久は通常出撃と共通です。大気圏は高度18km、建造物の高さは地表から最大9kmです。</p>
   ${planets.map((p,i)=>`<p><b>${p.name}　${cultures[i].city}</b>　${cultures[i].description}<br>${patrols[p.name].description}</p>`).join('')}
   <p>現地の編隊は街路や橋の下、谷の間を飛びます。交戦中の機体は大気圏の内外を追ってくることがあります。</p>
-  <p>自動航行は惑星の裏側からも着陸台の上空へ回り込み、着陸補助に切り替わります。手動で大気圏を出るには機首を上げ、重力に負けない速度で上昇を続けます。コロニーの中心から760 m以内で入港します。</p>
+  <p>自動航行は惑星の裏側からも着陸台の上空へ回り込み、着陸補助に切り替わります。手動で大気圏を出るには機首を上げ、重力に負けない速度で上昇を続けます。コロニーへは正面の「着艦口」から奥に進んでください。誘導が始まると自動で入庫し、出撃時は同じレールから加速します。</p>
+  <p><b>建造物の警告</b>　宇宙からも主要な塔が見えます。慣性も含めた進路上に建物が迫ると、赤いマーカーと警告音で知らせます。遠景では概算なので、速度を落として早めに回避してください。</p>
   <p>スクラップの売値は1個 ${scrapPrice} CRです。燃料はスロットルを上げるほど多く消費します。全拠点の給油料金は6 Lごとに1 CRで、端数は切り上げます。</p>
   <p><b>セーブ地点</b>　格納庫の「ここをセーブ地点にする」で再開・救援・大破後に戻る拠点を設定します。初期地点は NEXUS です。装備、所持金、機体状態、記録は自動保存され、再開地点を変えても巻き戻りません。撃墜・大破時は積荷を失います。</p>
   <button class="primary" id="back">戻る</button></section>`);
@@ -1875,7 +1901,10 @@ function pause(){
   <p>自動航行でコロニーに入港するか、惑星の着陸台へ向かいます。手動操作で解除できます。低空では周囲の建物にご注意ください。</p>
   <div class="row"><button class="primary" id="resume">再開</button><button id="guide" ${isParked()?'disabled':''}>自動航行 ${assist?'解除':'開始'}</button>
   ${canVisit()?'<button id="services">格納庫</button>':''}
-  <button id="help">操作方法</button><button id="sound">音 ${sound?'ON':'OFF'}</button><button id="rescue">救援要請</button></div>${patrolBrief()}</section>`);
+  <button id="help">操作方法</button><button id="sound">音 ${sound?'ON':'OFF'}</button><button id="rescue">救援要請</button></div>${activeQuests(true)}${patrolBrief()}</section>`);
+  menu.querySelectorAll('[data-focus]').forEach(b=>b.onclick=()=>{
+    nav=places.indexOf(questInfo(profile.orders[+b.dataset.focus]).focus);assist=false;pause();
+  });
   menu.querySelectorAll('[data-nav]').forEach(b=>b.onclick=()=>{nav=+b.dataset.nav;assist=false;pause()});
   if($('services'))$('services').onclick=()=>{resume();visitPad()};
   $('resume').onclick=resume;$('guide').onclick=()=>{resume();press('KeyG');keys.KeyG=false};
@@ -1890,7 +1919,7 @@ function dock(info='',base=activeBase){
   activeBase=base;courseSector=base.sector;
   flightReset();assist=false;
   for(const burst of bursts)burst.at=-10;
-  for(const e of enemies)releaseWake(e);
+  for(const e of enemies)retireShip(e);
   for(const arr of [enemies,shots,scraps,sparks]){
     for(const o of arr)scene.remove(o.m||o.obj);
     arr.length=0;
@@ -1963,7 +1992,6 @@ function hangar(info=''){
   const load=profile.load.slice();load[category]=choice;
   const candidate=stats(load),cost=fees[category][choice],changed=choice!==profile.load[category];
   const need=Math.ceil(spec.fuel-profile.fuel),small=Math.min(120,need,profile.credits*litresPerCredit),repair=spec.hp-profile.hp;
-  const metrics={hp:'耐久',speed:'速度 m/s',fuel:'タンク',hold:'容量',pitch:'ピッチ °/s',roll:'ロール °/s',yaw:'ヨー °/s',gun:'主砲'};
   const scroll=mode==='dock'?menu.scrollTop:0;
   screen('dock',`<style>
   #menu:has(#preview){padding:2.3vh 2.2vw;background:radial-gradient(ellipse at 28% 36%,#172d4c,#03091c)}
@@ -2028,13 +2056,13 @@ function hangar(info=''){
     #menu .hangar .service button{flex-basis:45%}
   }
   </style><section class="panel hangar" style="--signal:#${(activeBase.glow??activeBase.color).toString(16).padStart(6,'0')}"><header>
-  <div class="baseLine"><small>${activeBase.name}　/　${activeBase.pad?activeBase.city+' ・ 着陸台':'軌道コロニー'}</small></div>
+  <div class="baseLine"><small>${activeBase.name}　/　${activeBase.pad?activeBase.city+' ・ 着陸台':'軌道コロニー'}</small><button id="quest">クエスト　${questTotal()}</button></div>
   <div class="bayTitle"><h2>格納庫　<b>${profile.credits} CR</b></h2>
   <div class="row"><button id="home">タイトル</button><button id="start" class="primary">出撃　▶</button></div></div>
   <div class="saveLine"><span>再開地点　<b>${baseName(savedBase())}</b></span>
     <button id="checkpoint">${savedBase()===activeBase?'◆ ここでセーブ':'ここをセーブ地点にする'}</button></div>
   <div class="status" role="status">${saveOK?info:'このブラウザでは保存できません'}</div>
-  <div class="row">積載 ${profile.cargo}/${spec.hold}　燃料 ${Math.floor(profile.fuel)}/${spec.fuel}　耐久 ${profile.hp}/${spec.hp}</div>
+  <div class="row bayStores">積荷 ${profile.cargo} 個　使用率 ${Math.ceil(profile.cargo*100/spec.hold)}%　燃料 ${Math.floor(profile.fuel/spec.fuel*100)}%　耐久 ${Math.ceil(profile.hp/spec.hp*100)}%</div>
   <div class="row service" style="margin-top:9px">
   <button id="sell" ${!profile.cargo?'disabled':''}>全売却 ＋${profile.cargo*scrapPrice} CR（1個 ${scrapPrice} CR）</button>
   <button id="fuel" ${!small?'disabled':''}>給油 ＋${small} L / ${fuelCost(small)} CR</button>
@@ -2047,18 +2075,18 @@ function hangar(info=''){
   </div></aside>
   <article><h3>装備変更　／　交換のたびに工賃がかかります</h3>
   <div class="row">${categories.map((k,i)=>`<button data-cat="${i}" class="${i===category?'selected':''}">${k}</button>`).join('')}</div>
-  <div class="row" style="margin-top:10px">${parts[category].map((p,i)=>`<button data-part="${i}" class="${i===choice?'selected':''}">${i===profile.load[category]?'✓ ':''}${p.name}<small style="display:block;letter-spacing:0;margin-top:3px">${fees[category][i]} CR</small></button>`).join('')}</div>
-  <div class="stats">${Object.entries(metrics).map(([k,v])=>`<div>${v}<b>${spec[k]}${spec[k]!==candidate[k]?' → '+candidate[k]:''}</b></div>`).join('')}</div>
-  <div>威力 ${candidate.damage}${candidate.gun==='スプレー'?' × 3':candidate.gun==='ツイン'?' × 2':''}　発射間隔 ${candidate.interval} 秒　／　${candidate.skills.join('・')}</div>
-  ${parts[category][choice].skill?'<div style="margin:6px 0;color:#a1dbee">'+parts[category][choice].skill+'　'+skills[parts[category][choice].skill][1]+'</div>':''}
+  <div class="partsGrid">${parts[category].map((p,i)=>`<button data-part="${i}" class="${i===choice?'selected':''}" aria-pressed="${i===choice}"><span>${i===profile.load[category]?'✓ ':''}${p.name}</span><small>${roles[category][i]}</small><small>${fees[category][i]} CR</small></button>`).join('')}</div>
+  ${partPreview(category,choice,candidate)}
   <div class="row" style="margin-top:10px"><button id="swap" ${!changed||profile.credits<cost||profile.cargo>candidate.hold?'disabled':''}>交換する　${cost} CR</button>
   <b>${!saveOK?'保存できません':profile.cargo>candidate.hold?'先に積荷を売却してください':changed&&profile.credits<cost?'残高不足':candidate.fuel<profile.fuel?'タンクを超える燃料は失われます':''}</b></div>
   <h3>スキル割り当て　／　装備中のパーツから選択</h3>
-  ${profile.slots.map((k,i)=>`<div class="row" style="margin-bottom:6px">${i?'② →':'① ←'}<select aria-label="スキル${i+1}" data-slot="${i}">${spec.skills.map(x=>`<option ${x===k?'selected':''}>${x}</option>`).join('')}</select>${skills[k][1]}　再使用 ${skills[k][0]}秒</div>`).join('')}
+  ${profile.slots.map((k,i)=>`<div class="row" style="margin-bottom:6px">${i?'② →':'① ←'}<select aria-label="スキル${i+1}" data-slot="${i}">${spec.skills.map(x=>`<option ${x===k?'selected':''}>${x}</option>`).join('')}</select><span class="slotInfo">${abilityText(k)}　／　再使用まで${skillCycle(k)}</span></div>`).join('')}
   </article></section>`);
   menu.scrollTop=scroll;
   inspectShip(load);
+  $('total').ontoggle=e=>{if(e.target.isConnected)totalVisible=e.target.open};
   $('checkpoint').onclick=rememberBase;
+  $('quest').onclick=()=>questBoard();
   menu.querySelectorAll('[data-sector]').forEach(b=>b.onclick=()=>{
     courseSector=+b.dataset.sector;hangar();
   });
@@ -2077,7 +2105,7 @@ function hangar(info=''){
     profile.slots.forEach((k,i)=>{if(!spec.skills.includes(k))profile.slots[i]=spec.skills.find(x=>!profile.slots.includes(x))});
     scene.remove(player);player=fighter(load);hangar('交換完了');render(0);
   };
-  $('sell').onclick=()=>{profile.credits+=profile.cargo*scrapPrice;profile.cargo=0;hangar('売却完了')};
+  $('sell').onclick=()=>{const sold=profile.cargo;profile.credits+=sold*scrapPrice;profile.cargo=0;questEvent('market',sold);hangar('売却完了')};
   function refill(q){profile.credits-=fuelCost(q);profile.fuel=Math.min(spec.fuel,profile.fuel+q);hangar('給油完了')}
   $('fuel').onclick=()=>refill(small);$('full').onclick=()=>refill(need);
   $('fix').onclick=()=>{profile.credits-=repair;profile.hp=spec.hp;hangar('修理完了')};
@@ -2085,6 +2113,7 @@ function hangar(info=''){
 }
 function press(k){
   if(mode!=='flight'||crash)return;
+  if(rail&&k!=='Escape'&&(rail.kind==='in'||!['KeyG','KeyN'].includes(k)))return;
   if(k==='KeyL'){toggleLanding();return}
   if(k==='KeyB'){visitPad();return}
   if(k==='ArrowUp'&&isParked())toggleLanding();
@@ -2105,6 +2134,7 @@ onkeydown=e=>{
   if(mode==='flight'){
     e.preventDefault();if(!e.repeat)press(e.code);
   }else if(e.code==='Escape'&&mode==='pause')resume();
+  else if(e.code==='Escape'&&mode==='board')hangar();
 };
 onkeyup=e=>{keys[e.code]=false};
 onblur=()=>{if(mode==='flight')pause()};
@@ -2143,18 +2173,16 @@ const flightStart=V();
 function step(dt){
   clock+=dt;travel+=dt*speed/790;
   if(crash){advanceWreck(dt);return}
-  if(assist)steerToBase(dt);
+  if(assist&&!rail)steerToBase(dt);
+  if(rail){railStep(dt);return}
   flightStart.copy(pos());
   fly(dt);
   if(crash)return;
   ai(dt,flightStart);
   if(crash)return;
-  updateObjects(dt);
+  updateObjects(dt);questFlight(dt);
   if(profile.hp<=0)dockAfterLoss('被撃墜');
-  else{
-    const station=stations.find(s=>pos().distanceToSquared(s.center)<760**2);
-    if(station)dock(station.name+' に入港しました',station);
-  }
+  else checkDock();
   if(clock>saveAt){save();saveAt=clock+4}
 }
 function render(t){
@@ -2163,7 +2191,7 @@ function render(t){
   const home=mode==='title';
   const local=environment(pos());
   landingVisuals(local);
-  town.visible=!home&&blocks.some(b=>b.count);
+  town.visible=!home&&(skyline.count>0||blocks.some(b=>b.count));
   cam.fov=home?65:59+17*zoom+4*cruise;cam.updateProjectionMatrix();
   renderStations(t,home);
   if(home){
