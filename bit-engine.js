@@ -122,7 +122,7 @@ function hurtHero(r,atk){
   const blocked=r.random()*100<Math.min(100,s.block);
   const damage=Math.max(1,Math.round((atk-(blocked?blockAmount(s.def,s.block):0))*(r.guided?.70:1)));
   p.hp=Math.max(0,p.hp-damage);
-  p.hit=true;p.inv=.7;
+  p.hit=true;p.inv=.62;
   effect(r,"damage",p.x,p.y-19,{text:"−"+damage,color:blocked?"#86dcff":"#ff8299",life:.52});
   r.events.push("hurt");
   if(p.hp<=0) r.state="dead";
@@ -147,7 +147,7 @@ function kill(r,e,withLoot=true){
     r.bossKills++;
     loot(r,"box",e.x+16,e.y,1);
     loot(r,"coin",e.x-16,e.y,42+6*r.bossKills);
-    loot(r,"heal",e.x,e.y+14,Math.ceil(r.stats.hp*.26));
+    loot(r,"heal",e.x,e.y+14,Math.ceil(r.stats.hp*.20));
     notice(r,b.name+" を停止","上位アイテムボックスを回収");
     r.events.push("boss-down");
   }else if(e.type==="gold"){
@@ -159,7 +159,7 @@ function kill(r,e,withLoot=true){
   }else if(r.random()<.065){
     loot(r,"coin",e.x+5,e.y,2+Math.floor(r.time/230));
   }
-  if(!b.boss && r.random()<.045) loot(r,"heal",e.x-7,e.y,Math.ceil(r.stats.hp*.12));
+  if(!b.boss && r.random()<.024) loot(r,"heal",e.x-7,e.y,Math.ceil(r.stats.hp*.085));
   effect(r,"burst",e.x,e.y,{color:b.color,r:e.r+7,life:.26});
 }
 function hitEnemy(r,e,power){
@@ -337,7 +337,7 @@ function nearest(r,point,range,skip=new Set()){
 }
 function fire(r,w){
   const id=w.id,base=WEAPONS[id],p=r.hero,level=w.level;
-  const power=r.stats.atk*base.mult*(1+(level-1)*.39);
+  const power=r.stats.atk*base.mult*(1+(level-1)*.29);
   if(base.extra) return fireExtra(r,w,power);
   if(id==="cache"){
     p.hp=Math.min(r.stats.hp,p.hp+2+level*2);
@@ -446,9 +446,9 @@ function dropTick(r,dt){
   }
 }
 const POWERUPS=[
-  {id:"atk",name:"オーバークロック",icon:"↗",color:"#ff96c5",desc:"攻撃力 +9%",effect:r=>r.stats.atk*=1.09},
+  {id:"atk",name:"オーバークロック",icon:"↗",color:"#ff96c5",desc:"攻撃力 +6%",effect:r=>r.stats.atk*=1.06},
   {id:"hp",name:"予備バッファ",icon:"✚",color:"#83f2a0",desc:"最大HP +10・HPを21回復",effect:r=>{r.stats.hp+=10;r.hero.hp=Math.min(r.stats.hp,r.hero.hp+21);}},
-  {id:"speed",name:"ライトステップ",icon:"»",color:"#6af1eb",desc:"移動速度 +6%",effect:r=>r.stats.speed*=1.06},
+  {id:"speed",name:"ライトステップ",icon:"»",color:"#6af1eb",desc:"移動速度 +4%",effect:r=>r.stats.speed*=1.04},
   {id:"crit",name:"分岐予測",icon:"✦",color:"#ffd077",desc:"クリティカル率 +10%",effect:r=>r.stats.crit+=10},
   {id:"block",name:"冗長プロトコル",icon:"◇",color:"#9ebeff",desc:"防御率 +14%",effect:r=>r.stats.block+=14},
   {id:"range",name:"アドレス走査",icon:"◎",color:"#a79cff",desc:"回収範囲 +10",effect:r=>r.stats.range+=10},
@@ -511,7 +511,7 @@ function useSkill(r,index){
     for(const e of [...r.enemies]) if(distance(p,e)<123+e.r) hitEnemy(r,e,r.stats.atk*8);
     effect(r,"ring",p.x,p.y,{color:"#ff85d4",r:126,life:.5});
   }else{
-    p.shield=Math.max(p.shield,5);
+    p.shield=Math.max(p.shield,3.5);
     effect(r,"ring",p.x,p.y,{color:"#80b6ff",r:36,life:.6});
   }
   skill.left=skill.cooldown;r.events.push("skill");

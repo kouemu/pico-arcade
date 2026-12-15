@@ -64,7 +64,7 @@ function basicAttack(r,target){
   const w=r.basic,base=SYSTEMS[w.id],n=w.level,p=r.hero;
   const direction=target || nearest(r,p,600);
   const angle=direction?aim(p,direction):p.facing===1?0:Math.PI;
-  const power=r.stats.atk*(1+.21*(n-1));
+  const power=r.stats.atk*(1+.155*(n-1));
   const color=base.color;
   w.left=base.period/r.stats.freq;
   switch(w.id){
@@ -163,7 +163,7 @@ function fireExtra(r,w,power){
   const beam=(angle,length=280)=>rayDamage(r,p,angle,length,3+n,power,color);
   const heal=amount=>{p.hp=Math.min(r.stats.hp,p.hp+amount);};
   switch(w.id){
-    case "ups":p.shield=Math.max(p.shield,1+n*.42);return true;
+    case "ups":p.shield=Math.max(p.shield,.9+n*.32);return true;
     case "restore":
       if(p.hp>r.stats.hp*.5) return false;
       heal(12+n*4);return true;

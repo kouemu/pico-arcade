@@ -228,19 +228,7 @@ function copy(content,text){
 function controls(content,...actions){
   const row=node("div",undefined,"modal-actions");
   row.append(...actions.map(([name,action,kind])=>button(name,action,kind)));
-  const footer=node("div",undefined,"reward-footer");
-  footer.append(selection,confirm);
-  panel.append(row,footer);
-  content.append(status,panel);
-  row.onkeydown=event=>{
-    if(!["ArrowDown","ArrowUp"].includes(event.key)) return;
-    event.preventDefault();
-    const current=[...row.children].indexOf(event.target);
-    const delta=event.key==="ArrowDown"?1:-1;
-    const index=(current+delta+row.children.length)%row.children.length;
-    select(index);
-    row.children[index].focus();
-  };
+  content.append(row);
   dialog.scrollTop=0;
   row.firstElementChild.focus({preventScroll:true});
 }
@@ -256,7 +244,7 @@ function showGuide(){
   copy(content,"15分間生き残るとクリア。クリック・タップで狙った方向に基本武器を発動。Spaceや下の攻撃ボタンでは近くの敵を自動照準します。追加装備は自動で作動します。敵が落とす経験値に近づいて回収し、レベルアップごとに装備や能力を選びます。中断したダイブはホームから再開できます。");
   const list=node("div",undefined,"guide-list");
   const entries=[
-    ["操作",["PC：WASD / 矢印キーで移動。PCIeスキルは数字キー 1–6、一時停止は Esc。", "スマホ：フィールドをドラッグして移動。PCIeスキルは画面下のボタン。縦横どちらでもプレイできます。"]],
+    ["操作",["PC：WASDで移動、← →で向きを変更、↑ または ↓ で向いている方向に基本攻撃。強化は ↑ ↓ で選び、Enter で獲得。PCIeスキルは数字キー 1–6、一時停止は Esc。", "スマホ：フィールドをドラッグして移動。PCIeスキルは画面下のボタン。縦横どちらでもプレイできます。"]],
     ["ビルドとパラメータ",["攻撃力に武器の倍率が掛かります。攻撃頻度倍率・クリティカル倍率・防御力はハードウェアで固定されます。", "クリティカル率100%超過分は1%につき倍率 +0.01。防御率100%超過分は1%につき防御力 +0.1。", "HPはヘルスポイント。ホームページではありません。防御に成功すると防御力分のダメージを軽減します。"]],
     ["ハードウェアと難易度",["クレジットで買ったパーツは敗北しても残ります。アイテム枠はメモリから決まり、電源ポートを付けるとエンドレスになります。", "スタンダードでは3:00、6:30、10:00、13:00にボスが出現。アシストは被ダメージと出現密度を抑え、ボスへの与ダメージを上げます。", "敵の強さはスポーン時に固定され、試合開始時は ×1.00 です。"]],
     ["クレジット",["16体撃破ごとに1 CR、28秒生存ごとに1 CR。ボス撃破で10 CR、クリアで115 CR。拾った通貨とマイニング分も終了時に精算します。"]],
@@ -304,9 +292,8 @@ function showReward(){
   const panel=node("div",undefined,"reward-panel");
   if(box) copy(panel,"装備は2段階、能力値は通常の2倍強化されます。");
   const row=node("div",undefined,"reward-grid");
-  let selected=-1;
+  let selected=0;
   const confirm=button("獲得",()=>chooseReward(selected),"primary");
-  confirm.disabled=true;
   const selection=node("span","候補を選択");
   selection.setAttribute("aria-live","polite");
   function select(index){
@@ -315,7 +302,6 @@ function showReward(){
       card.setAttribute("aria-pressed",String(i===index));
     }
     selection.textContent=run.options[index].name;
-    confirm.disabled=false;
   }
   run.options.forEach((opt,index)=>{
     const el=button("",()=>select(index),"reward");
@@ -331,12 +317,17 @@ function showReward(){
   footer.append(selection,confirm);
   panel.append(row,footer);
   content.append(status,panel);
-  row.onkeydown=event=>{
+  select(0);
+  panel.onkeydown=event=>{
+    if(event.key==="Enter"){
+      event.preventDefault();
+      if(!event.repeat) confirm.click();
+      return;
+    }
     if(!["ArrowDown","ArrowUp"].includes(event.key)) return;
     event.preventDefault();
-    const current=[...row.children].indexOf(event.target);
     const delta=event.key==="ArrowDown"?1:-1;
-    const index=(current+delta+row.children.length)%row.children.length;
+    const index=(selected+delta+row.children.length)%row.children.length;
     select(index);
     row.children[index].focus();
   };
@@ -349,11 +340,18 @@ function chooseReward(index){
   if(run.state==="play") closeDialog();
   else showReward();
 }
+function returnHome(){
+  closeDialog();
+  clearInput();
+  run=null;
+  paused=false;
+  showScreen("home");
+}
 function pauseRun(){
   if(!run || run.state!=="play" || screen!=="battle") return;
   paused=true;saveRun();
   const content=modal("一時停止","GAME PAUSED","pause");
-  controls(content,["再開",()=>{paused=false;closeDialog();},"primary"],["ダイブを終了",confirmEnd]);
+  controls(content,["再開",()=>{paused=false;closeDialog();},"primary"],["保存してホーム",returnHome],["ダイブを終了",confirmEnd]);
 }
 function confirmEnd(){
   const content=modal("ダイブを終了しますか？","DISCONNECT","confirm");
@@ -377,7 +375,7 @@ function finishRun(){
     const cell=node("div");cell.append(node("small",label),node("b",value));grid.append(cell);
   }
   content.append(grid);
-  controls(content,["再ダイブ",startRun,"primary"],["ホーム",()=>{closeDialog();clearInput();run=null;paused=false;showScreen("home");}]);
+  controls(content,["再ダイブ",startRun,"primary"],["ホーム",returnHome]);
   chirp(won?820:142,.27);
 }
 function useAbility(index){
@@ -461,9 +459,8 @@ function resizeArena(){
   paintBattle(canvas,run,reduced.matches);
 }
 const movement=()=>{
-  const has=(key,alt)=>Number(pressed.has(key)||pressed.has(alt));
-  const x=has("KeyD","ArrowRight")-has("KeyA","ArrowLeft")+touch.x;
-  const y=has("KeyS","ArrowDown")-has("KeyW","ArrowUp")+touch.y;
+  const x=Number(pressed.has("KeyD"))-Number(pressed.has("KeyA"))+touch.x;
+  const y=Number(pressed.has("KeyS"))-Number(pressed.has("KeyW"))+touch.y;
   return {x,y};
 };
 function animate(now){
@@ -477,6 +474,10 @@ function animate(now){
       accumulator+=Math.min(.10,elapsed);
       while(accumulator>=1/60 && run.state==="play"){
         stepRun(run,1/60,movement());
+        if(pressed.has("ArrowLeft") || pressed.has("ArrowRight")){
+          run.hero.facing=pressed.has("ArrowLeft")?-1:1;
+        }
+        if(pressed.has("ArrowUp") || pressed.has("ArrowDown")) attackForward();
         accumulator-=1/60;
       }
       for(const event of run.events){
@@ -591,12 +592,32 @@ document.addEventListener("keydown",event=>{
   if(event.code==="Escape"){
     event.preventDefault();if(!event.repeat) pauseRun();return;
   }
-  if(/^(Key[WASD]|Arrow(Up|Down|Left|Right))$/.test(event.code)){
+  if(run.state!=="play" || paused) return;
+  if(event.code==="ArrowLeft" || event.code==="ArrowRight"){
+    event.preventDefault();
+    if(event.repeat) return;
+    run.hero.facing=event.code==="ArrowLeft"?-1:1;
+    pressed.delete(run.hero.facing===1?"ArrowLeft":"ArrowRight");
+    pressed.add(event.code);
+    return;
+  }
+  if(event.code==="ArrowUp" || event.code==="ArrowDown"){
+    event.preventDefault();
+    if(event.repeat) return;
+    pressed.add(event.code);
+    attackForward();
+    return;
+  }
+  if(/^Key[WASD]$/.test(event.code)){
     event.preventDefault();pressed.add(event.code);
   }
   if(/^Digit[1-6]$/.test(event.code) && !event.repeat) useAbility(Number(event.code.slice(-1))-1);
 });
 document.addEventListener("keyup",event=>pressed.delete(event.code));
+function attackForward(){
+  const p=run.hero;
+  if(run.basic.left<=0) attack({x:p.x+p.facing,y:p.y});
+}
 function attack(target){
   if(paused || dialog.open || screen!=="battle" || !basicAttack(run,target)) return;
   chirp(340,.07);

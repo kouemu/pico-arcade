@@ -11,7 +11,7 @@ const cpuNames=["自作キット（1b）","自作キット（2b）","DT4","inter
 const cpuCosts=[30,42,64,85,115,143,162,205,94,109,310,390,640,720,805,1270,1020,1840,2660,5980,9600];
 cpuNames.forEach((id,i)=>part("cpu",id,cpuCosts[i],{
   atk:[2,3,5,8,9,10,11,12,11,12,14,15,17,18,19,21,20,23,25,29,33][i],
-  def:[1,2,2,3,3,4,4,4,4,5,5,6,7,7,8,9,8,10,12,15,18][i],
+  def:[1,2,2,3,3,4,4,4,4,5,5,6,6,6,7,7,7,8,9,10,11][i],
   hp:[30,40,54,75,79,81,84,88,80,82,91,92,97,99,100,106,104,114,122,135,155][i],
   speed:[73,79,91,103,105,108,108,110,116,114,113,118,120,121,124,125,130,116,118,119,122][i]
 }));
@@ -89,6 +89,12 @@ function calculateBuild(build){
         let weight=scale;
         if(type==="cpu" && ["speed","atk","hp","def"].includes(key) || type==="drive" && key==="speed" || type==="ram" && key==="freq"){
           weight*=type==="cpu" && key!=="speed"?(1+.38*(divisor-1))/divisor:1/divisor;
+        }
+        // Shared controllers limit the benefit of stacking identical drive and GPU stats.
+        if(type==="drive" && key!=="speed") weight*=(1+.5*(divisor-1))/divisor;
+        if(type==="pcie" && ["atk","critDamage","freq"].includes(key)){
+          const cards=enabled.filter(card=>card[key]).length;
+          weight*=(1+.55*(cards-1))/cards;
         }
         stats[key]+=item[key]*weight;
       }
@@ -178,7 +184,7 @@ const BOSS_SCHEDULE=[{t:180,id:"sun"},{t:390,id:"chrome"},{t:600,id:"nullpo"},{t
 const RUN_DURATION=900;
 
 function multiplier(time){
-  return 1+.69*(Math.max(0,time)/RUN_DURATION)**1.18;
+  return 1+.93*(Math.max(0,time)/RUN_DURATION)**1.45;
 }
 function criticalMultiplier(base,rate){
   return base+Math.max(0,rate-100)/100;
