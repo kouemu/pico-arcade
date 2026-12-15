@@ -228,8 +228,21 @@ function copy(content,text){
 function controls(content,...actions){
   const row=node("div",undefined,"modal-actions");
   row.append(...actions.map(([name,action,kind])=>button(name,action,kind)));
-  content.append(row);
-  row.firstElementChild?.focus({preventScroll:true});
+  const footer=node("div",undefined,"reward-footer");
+  footer.append(selection,confirm);
+  panel.append(row,footer);
+  content.append(status,panel);
+  row.onkeydown=event=>{
+    if(!["ArrowDown","ArrowUp"].includes(event.key)) return;
+    event.preventDefault();
+    const current=[...row.children].indexOf(event.target);
+    const delta=event.key==="ArrowDown"?1:-1;
+    const index=(current+delta+row.children.length)%row.children.length;
+    select(index);
+    row.children[index].focus();
+  };
+  dialog.scrollTop=0;
+  row.firstElementChild.focus({preventScroll:true});
 }
 function closeDialog(){
   if(dialog.open) dialog.close();
@@ -268,12 +281,45 @@ function startRun(){
 }
 function showReward(){
   const box=run.state==="box";
-  const content=modal(box?"上位ボックス":"アップグレード",box?"RARE LOOT":"LEVEL "+run.level,"reward");
-  copy(content,box?"武器は2段階、パラメータは通常の2倍強化されます。":
-    `アイテム枠 ${run.weapons.length} / ${run.stats.slots} ・ 候補からひとつ選択`);
+  const content=modal(box?"上位ボックス":"LEVEL UP",box?"RARE LOOT":"LV. "+run.level,"reward");
+  const status=node("div",undefined,"reward-status");
+  status.append(...content.children);
+  const portrait=node("canvas");
+  portrait.width=76;
+  portrait.height=90;
+  bitDraw(portrait.getContext("2d"),38,85,1,{scale:2,idleBounce:false});
+  status.append(portrait,node("b","ﾋﾞｯﾄﾁｬﾝ"));
+  const stats=run.stats;
+  const readings=[
+    ["HP",Math.ceil(run.hero.hp)+"/"+stats.hp],["攻撃力",stats.atk.toFixed(1)],
+    ["移動速度",Math.round(stats.speed)],["会心率",stats.crit.toFixed(1)+"%"],
+    ["回収範囲",Math.round(stats.range)],["攻撃頻度","×"+stats.freq.toFixed(2)],
+    ["装備枠",run.weapons.length+"/"+stats.slots]
+  ];
+  for(const [label,value] of readings){
+    const line=node("div",undefined,"reading");
+    line.append(node("span",label),node("b",value));
+    status.append(line);
+  }
+  const panel=node("div",undefined,"reward-panel");
+  if(box) copy(panel,"装備は2段階、能力値は通常の2倍強化されます。");
   const row=node("div",undefined,"reward-grid");
+  let selected=-1;
+  const confirm=button("獲得",()=>chooseReward(selected),"primary");
+  confirm.disabled=true;
+  const selection=node("span","候補を選択");
+  selection.setAttribute("aria-live","polite");
+  function select(index){
+    selected=index;
+    for(const [i,card] of [...row.children].entries()){
+      card.setAttribute("aria-pressed",String(i===index));
+    }
+    selection.textContent=run.options[index].name;
+    confirm.disabled=false;
+  }
   run.options.forEach((opt,index)=>{
-    const el=button("",()=>chooseReward(index),"reward");
+    const el=button("",()=>select(index),"reward");
+    el.setAttribute("aria-pressed","false");
     el.style.setProperty("--accent",opt.color);
     const equipped=opt.basic?run.basic:run.weapons.find(w=>w.id===opt.id);
     const level=equipped?Math.min(6,equipped.level+(box?2:1)):0;
@@ -281,8 +327,21 @@ function showReward(){
     el.append(node("strong",opt.icon),node("b",opt.name+(level?" → Lv."+level:"")),node("small",tag+" ・ "+opt.desc));
     row.append(el);
   });
-  content.append(row);
-  row.firstElementChild?.focus({preventScroll:true});
+  const footer=node("div",undefined,"reward-footer");
+  footer.append(selection,confirm);
+  panel.append(row,footer);
+  content.append(status,panel);
+  row.onkeydown=event=>{
+    if(!["ArrowDown","ArrowUp"].includes(event.key)) return;
+    event.preventDefault();
+    const current=[...row.children].indexOf(event.target);
+    const delta=event.key==="ArrowDown"?1:-1;
+    const index=(current+delta+row.children.length)%row.children.length;
+    select(index);
+    row.children[index].focus();
+  };
+  dialog.scrollTop=0;
+  row.firstElementChild.focus({preventScroll:true});
 }
 function chooseReward(index){
   if(!run || !selectReward(run,index)) return;

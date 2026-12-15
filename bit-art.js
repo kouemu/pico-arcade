@@ -140,6 +140,42 @@ function drawEnemy(ctx,e,time){
     }
   }
 }
+// Draw the glossy single lens and three curved shell panels once at sprite resolution.
+function chromeSprite(){
+  if(spriteBank.has("chrome")) return spriteBank.get("chrome");
+  const sprite=document.createElement("canvas");
+  sprite.width=60;
+  sprite.height=60;
+  const g=sprite.getContext("2d");
+  for(let y=-28;y<=28;y++){
+    for(let x=-28;x<=28;x++){
+      const radius=Math.hypot(x,y);
+      if(radius>23) continue;
+      const lens=Math.hypot(x+4,y+5);
+      let color;
+      if(radius>22) color="#361e2d";
+      else if(lens<9){
+        color=y<-7?"#16a3fb":y<-2?"#09c9ff":"#36f5ff";
+        if(x>0 || Math.hypot(x+5,y+6)>8) color="#097dea";
+        if(Math.hypot(x+5,y+9)<3.6) color="#edfaff";
+        if(Math.hypot(x+9,y+2)<1.7) color="#9dfaff";
+      }else if(lens<11.5) color=y>2?"#c1c7d6":"#fffdf6";
+      else if(lens<12) color="#65373a";
+      else if(x<Math.min(-3,-15+y*.26) || (y>0 && x<5-y*.85+.012*y*y)){
+        color=x<-17?"#43df6c":y>13?"#1b983d":"#23bc46";
+      }else if(y<-14+x*.12 && y<0 || x<-6 && y<0){
+        color=y<-19?"#ff8b68":x>8?"#ec3021":"#ff4931";
+      }else color=y>12?"#ffa514":y>7?"#ffbe0a":"#ffdb10";
+      paint(g,x+30,y+30,1,1,color);
+    }
+  }
+  for(const [x,y,dx,dy] of [[-5,-21,-2,-7],[10,-20,3,-7],[-22,-4,-3,-3],[22,1,4,-2],[-13,18,-1,6],[8,21,1,5]]){
+    for(let k=0;k<=8;k++) paint(g,30+x+dx*k/8,30+y+dy*k/8,1,1,"#382936");
+  }
+  for(const x of [-20,-18,-16,9,11,13]) paint(g,30+x,x<0?29:32,1,2,"#783c36");
+  spriteBank.set("chrome",sprite);
+  return sprite;
+}
 function drawBoss(ctx,e,t){
   const {x,y,type}=e;
   ctx.save();ctx.translate(Math.round(x),Math.round(y));if(e.hit) ctx.globalAlpha=.72;
@@ -151,12 +187,13 @@ function drawBoss(ctx,e,t){
     pixelOval(ctx,0,-9,23,23,"#a85640");pixelOval(ctx,0,-10,19,19,"#ffbc67");
     pixelOval(ctx,-4,-14,13,13,"#ffe19a");paint(ctx,-10,-13,4,6,"#633b47");paint(ctx,6,-13,4,6,"#633b47");paint(ctx,-4,-2,9,3,"#a65f53");
   }else if(type==="chrome"){
+    const jump=e.phase===3?Math.sin((.78-e.wait)/.78*Math.PI)*45:0;
+    ctx.save();
+    ctx.translate(0,-8-Math.round(jump));
     if(e.phase===2) ctx.rotate(t*18);
-    const dy=e.phase===3?-Math.sin((.78-e.wait)/.78*Math.PI)*45:0;
-    pixelOval(ctx,0,dy-10,22,22,"#365369");pixelOval(ctx,0,dy-10,18,18,"#81c9f5");
-    paint(ctx,-14,dy-27,11,7,"#fc8699");paint(ctx,6,dy-25,13,7,"#ffdb7f");paint(ctx,-19,dy-5,12,8,"#85f0b6");
-    paint(ctx,-13,dy-17,27,15,"#ffe4d5");paint(ctx,-8,dy-12,4,5,"#263747");paint(ctx,5,dy-12,4,5,"#263747");
-    if(e.phase!==2){paint(ctx,-12,dy+7,7,5,"#565375");paint(ctx,6,dy+7,7,5,"#565375");}
+    ctx.imageSmoothingEnabled=false;
+    ctx.drawImage(chromeSprite(),-30,-30);
+    ctx.restore();
   }else if(type==="nullpo"){
     paint(ctx,-24,-31,48,36,"#16232d");paint(ctx,-22,-29,44,32,"#e7ece4");paint(ctx,-18,-25,36,24,"#293842");
     ctx.fillStyle="#e7ede3";ctx.font="bold 11px monospace";ctx.textAlign="center";ctx.fillText("(´Д`)",0,-10);

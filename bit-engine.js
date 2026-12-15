@@ -42,7 +42,7 @@ function baseEnemy(run,id,x,y,scale=multiplier(run.time),size=2){
   const small=id==="slime"?[.25,.5,1][size]:1;
   const e={
     id:run.nextId++,type:id,x,y,born:run.time,scale,hp:base.hp*scale,maxHp:base.hp*scale,
-    speed:base.speed*scale,atk:base.atk*scale,r:base.r*small* (base.boss?1:Math.min(1.13,scale**.13)),size,
+    speed:base.rare?run.stats.speed*.96:base.speed*scale,atk:base.atk*scale,r:base.r*small* (base.boss?1:Math.min(1.13,scale**.13)),size,
     freq:(base.freq||1)*scale,crit:0,critDamage:1.65,def:0,block:0,
     face:1,phase:0,wait:base.boss?1.2:0,target:null,angle:0,age:0,hit:0,dead:false
   };
@@ -253,6 +253,21 @@ function bossTick(r,e,dt,angle,d){
     }
   }
 }
+function moveRare(r,e,dt,angle,distanceToHero){
+  // Weave around a moving radius, then sprint straight away at close range.
+  const phase=e.age+e.id*2.31;
+  const radius=clamp(Math.min(r.viewW,r.viewH)*.32,64,106)+12*Math.sin(phase*2.3);
+  const radial=clamp((distanceToHero-radius)/34,-1,1);
+  const side=Math.sin(phase*1.65+.7*Math.sin(phase*2))<0?-1:1;
+  const heading=angle+side*Math.acos(radial);
+  let dx=Math.cos(heading),dy=Math.sin(heading);
+  const margin=e.r+8;
+  if(Math.abs(e.x)>WORLD.w/2-margin && dx*e.x>0) dx=-dx;
+  if(Math.abs(e.y)>WORLD.h/2-margin && dy*e.y>0) dy=-dy;
+  if(Math.abs(dx)>.02) e.face=Math.sign(dx);
+  const speed=Math.min(e.speed,r.stats.speed*.96);
+  move(e,Math.atan2(dy,dx),speed*(e.frozen?.38:1),dt);
+}
 function enemyTick(r,dt){
   const p=r.hero;
   for(const e of r.enemies){
@@ -266,7 +281,8 @@ function enemyTick(r,dt){
       if(e.age>9 || Math.abs(e.x)>WORLD.w/2+300){e.dead=true;continue;}
     }else{
       e.face=p.x>=e.x?1:-1;
-      if(b.boss) bossTick(r,e,dt,angle,d);
+      if(b.rare) moveRare(r,e,dt,angle,d);
+      else if(b.boss) bossTick(r,e,dt,angle,d);
       else if(e.type==="yellow"){
         if(d>b.range){
           e.wait=0;e.phase=0;
