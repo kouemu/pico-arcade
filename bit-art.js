@@ -277,6 +277,33 @@ function drawEffect(ctx,e){
   }
   ctx.restore();
 }
+function drawAim(ctx,hero,ready,view){
+  ctx.save();
+  ctx.translate(Math.round(hero.x),Math.round(hero.y));
+  ctx.rotate(hero.angle);
+  const dx=Math.cos(hero.angle),dy=Math.sin(hero.angle);
+  const edgeX=dx>0?view.x+view.w-hero.x:hero.x-view.x;
+  const edgeY=dy>0?view.y+view.h-hero.y:hero.y-view.y;
+  const reach=Math.min(edgeX/Math.abs(dx),edgeY/Math.abs(dy));
+  ctx.translate(Math.min(0,reach-78),0);
+  const color=ready?"#a1ffce":"#ffda8e";
+  for(const x of [40,47,54]){
+    paint(ctx,x-1,-2,5,4,"#09121e");
+    paint(ctx,x,-1,3,2,color);
+  }
+  ctx.beginPath();
+  ctx.moveTo(73,0);
+  ctx.lineTo(59,-7);
+  ctx.lineTo(62,0);
+  ctx.lineTo(59,7);
+  ctx.closePath();
+  ctx.strokeStyle="#071321";
+  ctx.lineWidth=3;
+  ctx.stroke();
+  ctx.fillStyle=color;
+  ctx.fill();
+  ctx.restore();
+}
 function paintBattle(canvas,r,reduced=false){
   const ctx=canvas.getContext("2d"),w=canvas.width,h=canvas.height;
   const p=r.hero,t=reduced?Math.floor(r.time):r.time;
@@ -308,6 +335,7 @@ function paintBattle(canvas,r,reduced=false){
   }
   bitDraw(ctx,p.x,p.y+4,t,{moving:p.moving&&!reduced,face:p.facing,hit:p.hit&&!reduced,idleBounce:!reduced});
   for(const e of r.effects) drawEffect(ctx,e);
+  drawAim(ctx,p,r.basic.left<=0,view);
   const boss=r.enemies.find(e=>ENEMIES[e.type].boss);
   if(boss && (Math.abs(boss.x-camera.x)>w/2-13 || Math.abs(boss.y-camera.y)>h/2-16)){
     const x=clamp(boss.x,view.x+12,view.x+w-12),y=clamp(boss.y,view.y+38,view.y+h-12);

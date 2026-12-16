@@ -98,7 +98,11 @@
     <div id="notice" hidden><b></b><span></span></div>
     <div id="stick" aria-hidden="true"><i></i></div>
   </div>
-  <div class="battle-foot"><button id="basic" type="button"></button><div id="inventory" aria-label="装備中アイテム"></div><div id="skill-bar" aria-label="PCIeスキル"></div></div>
+  <div class="battle-foot"><div id="attack-pad" role="group" aria-label="基本攻撃">
+      <button id="fire-left" aria-label="照準を左回りに回転">↶</button>
+      <button id="basic" type="button" aria-label="照準方向に基本攻撃"></button>
+      <button id="fire-right" aria-label="照準を右回りに回転">↷</button>
+    </div><div id="inventory" aria-label="装備中アイテム"></div><div id="skill-bar" aria-label="PCIeスキル"></div></div>
 </main>
 <dialog id="modal"><div id="modal-content"></div></dialog>
 <div id="announcement" class="sr" aria-live="polite"></div>

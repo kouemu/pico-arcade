@@ -59,14 +59,52 @@ function rayDamage(r,point,angle,length,width,power,color,arc=0){
     if(inside && d<=length+e.r) hitEnemy(r,e,power);
   }
 }
+// Percent bonuses are additive within each stat. Only basic attacks use them.
+const BASIC_MODULES={
+  pipeline:{name:"命令パイプライン",icon:"»",color:"#74e6ff",rate:[12,16,20,24,28,32]},
+  clockSync:{name:"同期クロック",icon:"◴",color:"#ffb2dc",rate:[6,8,10,12,14,16],xp:[8,12,16,20,24,28]},
+  traceLog:{name:"実行ログ",icon:"▤",color:"#aceb80",xp:[20,28,36,44,52,60]},
+  profiler:{name:"プロファイラ",icon:"⌘",color:"#ffd17c",xp:[10,14,18,22,26,30]}
+};
+function moduleDescription(id,level){
+  const module=BASIC_MODULES[id];
+  const bonuses=[];
+  if(module.rate) bonuses.push("基本攻撃の頻度 +"+module.rate[level-1]+"%");
+  if(module.xp) bonuses.push("基本攻撃の経験値 +"+module.xp[level-1]+"%");
+  return bonuses.join(" ／ ");
+}
+for(const [id,module] of Object.entries(BASIC_MODULES)){
+  WEAPONS[id]={...module,passive:true,desc:moduleDescription(id,1)};
+}
+function basicModifiers(r){
+  let rate=100,xp=100;
+  for(const w of r.weapons){
+    const module=BASIC_MODULES[w.id];
+    if(!module) continue;
+    rate+=module.rate?.[w.level-1] || 0;
+    xp+=module.xp?.[w.level-1] || 0;
+  }
+  return {freq:r.stats.freq*rate/100,xp:xp/100};
+}
+function setAim(hero,angle){
+  hero.angle=(angle%TAU+TAU)%TAU;
+  const horizontal=Math.cos(hero.angle);
+  if(Math.abs(horizontal)>.001) hero.facing=Math.sign(horizontal);
+}
 function basicAttack(r,target){
   if(!r || r.state!=="play" || r.basic.left>0) return false;
   const w=r.basic,base=SYSTEMS[w.id],n=w.level,p=r.hero;
-  const direction=target || nearest(r,p,600);
-  const angle=direction?aim(p,direction):p.facing===1?0:Math.PI;
+  if(target && distance(p,target)>1) setAim(p,aim(p,target));
+  const angle=p.angle;
   const power=r.stats.atk*(1+.155*(n-1));
   const color=base.color;
-  w.left=base.period/r.stats.freq;
+  const modifiers=basicModifiers(r);
+  w.left=base.period/modifiers.freq;
+  // Normalize XP by the OS's original period so faster hardware still matters.
+  const xpPerSecond=1.35+2*Math.min(1,r.time/RUN_DURATION);
+  const gained=Math.round(base.period*xpPerSecond*modifiers.xp*10)/10;
+  r.xp=Math.round((r.xp+gained)*10)/10;
+  effect(r,"damage",p.x,p.y-38,{text:"+"+gained+" XP",color:"#92c8ff",life:.54});
   switch(w.id){
     case "restrictedRTOS":
       for(let i=0;i<n;i++) rayDamage(r,p,angle+i*TAU/n,84+n*6,3,power*2.1,color,Math.min(1.21,Math.PI/n));
@@ -85,7 +123,7 @@ function basicAttack(r,target){
     }
     case "Lunax":
       for(let i=0;i<Math.ceil(n/2);i++){
-        projectile(r,p,angle+i*.37,power*1.68,color,264,{id:"disk",tracking:true,limit:n+2,life:2.3,r:6});
+        projectile(r,p,angle+i*.37,power*1.68,color,264,{id:"disk",tracking:true,guidanceDelay:2.05,limit:n+2,life:2.3,r:6});
       }
       break;
     case "TROI":
@@ -247,6 +285,7 @@ function fireExtra(r,w,power){
 
 // Older saves may still have retired items equipped. Only these groups roll as new drops.
 const ITEM_GROUPS = {
+  "基本攻撃強化":Object.keys(BASIC_MODULES),
   "自動攻撃":["pulse","arc","proxy","needle","root","gc","mirror","ddos","ping"],
   "範囲・妨害":["firewall","zip","heat","fan","orbit","nova","purge"],
   "防御・回復":["cache","crc","ups","restore","leech"],
@@ -256,6 +295,8 @@ const ACTIVE_ITEMS=Object.values(ITEM_GROUPS).flat();
 
 // Memory cost at Lv.1 through Lv.6. Legacy items keep the old one-unit footprint.
 const ITEM_SIZES={
+  pipeline:[3,3,3,4,4,4], clockSync:[4,4,4,4,4,4],
+  traceLog:[3,3,3,3,2,2], profiler:[2,2,2,2,2,2],
   pulse:[3,3,4,4,5,5], arc:[5,5,5,6,6,7], proxy:[4,4,4,4,4,4],
   needle:[3,3,3,3,3,3], root:[6,6,6,5,5,4], gc:[4,4,3,3,2,2],
   mirror:[4,4,5,5,6,6], ddos:[5,5,6,6,7,7], ping:[2,2,2,2,3,3],

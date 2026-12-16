@@ -22,7 +22,7 @@ function createRun(build,{seed=Date.now(),guided=false}={}){
   if(!bootOS(build)) throw new Error("起動ドライブが必要です");
   const run={
     random:seedRandom(seed),time:0,state:"play",creditVersion:2,guided,stats,
-    hero:{x:0,y:0,hp:stats.hp,inv:0,shield:0,facing:1,moving:false,hit:false},
+    hero:{x:0,y:0,hp:stats.hp,inv:0,shield:0,facing:1,angle:0,moving:false,hit:false},
     basic:basicItem(bootOS(build)),mines:[],weapons:[],skills:stats.skills.map(skill=>({...skill,left:0})),xp:0,level:1,pending:0,boxes:0,
     enemies:[],shots:[],bullets:[],drops:[],effects:[],kills:0,coins:0,bossKills:0,
     spawnDebt:.9,rareAt:16,catAt:67,bossIndex:0,nextId:0,viewW:540,viewH:370,
@@ -142,7 +142,7 @@ function kill(r,e,withLoot=true){
   if(!withLoot) return;
   const b=ENEMIES[e.type];
   r.kills++;
-  loot(r,"xp",e.x,e.y,b.xp);
+  loot(r,"xp",e.x,e.y,b.xp*7/10);
   if(b.boss){
     r.bossKills++;
     loot(r,"box",e.x+16,e.y,1);
@@ -390,6 +390,7 @@ function fire(r,w){
 }
 function shotTick(r,dt){
   for(const w of r.weapons){
+    if(WEAPONS[w.id].passive) continue;
     w.left-=dt;
     if(w.left<=0){
       const interval=WEAPONS[w.id].period/r.stats.freq;
@@ -398,7 +399,7 @@ function shotTick(r,dt){
     }
   }
   for(const shot of r.shots){
-    if(shot.tracking){
+    if(shot.tracking && (!shot.guidanceDelay || shot.life<=shot.guidanceDelay)){
       const enemy=nearest(r,shot,440,shot.used);
       if(enemy){
         const angle=aim(shot,enemy);
@@ -434,14 +435,14 @@ function dropTick(r,dt){
     if(d<r.stats.range || drop.force) move(drop,aim(drop,p),Math.max(178,drop.force?385:0),Math.min(dt,d/Math.max(178,drop.force?385:0)));
     if(distance(drop,p)>11) continue;
     drop.collected=true;
-    if(drop.type==="xp") r.xp+=drop.value;
+    if(drop.type==="xp") r.xp=Math.round((r.xp+drop.value)*10)/10;
     if(drop.type==="coin") r.coins+=drop.value;
     if(drop.type==="box") r.boxes++;
     if(drop.type==="heal") p.hp=Math.min(r.stats.hp,p.hp+drop.value);
   }
   r.drops=r.drops.filter(d=>!d.collected);
   while(r.xp>=levelCost(r.level)){
-    r.xp-=levelCost(r.level);
+    r.xp=Math.round((r.xp-levelCost(r.level))*10)/10;
     r.level++;r.pending++;
   }
 }
@@ -528,7 +529,6 @@ function stepRun(r,dt,input={x:0,y:0}){
   const p=r.hero, length=Math.hypot(input.x,input.y);
   p.moving=length>.04;
   if(p.moving){
-    if(Math.abs(input.x)>.03) p.facing=Math.sign(input.x);
     move(p,Math.atan2(input.y,input.x),r.stats.speed*Math.min(1,length),dt);
   }
   p.inv=Math.max(0,p.inv-dt);p.shield=Math.max(0,p.shield-dt);
@@ -572,7 +572,8 @@ function restoreRun(data){
   const options=data.options.map(opt=>opt.basic?basicOption(basic,data.state==="box"?2:1):opt.weapon && WEAPONS[opt.id] ? weaponOption(opt.id,opt.upgrade) : POWERUPS.find(up=>up.id===opt.id));
   if(options.some(option=>!option) || data.state!=="play" && !options.length) return null;
   const restored={
-    ...data,options,basic,mines:data.mines||[],random:seedRandom(data.seed),
+    ...data,hero:{...data.hero,angle:data.hero.angle ?? (data.hero.facing===-1?Math.PI:0)},
+    options,basic,mines:data.mines||[],random:seedRandom(data.seed),
     effects:[],events:[],shots:data.shots.map(shot=>({...shot,used:new Set(shot.used)}))
   };
   if(restored.stats.capacity===undefined){

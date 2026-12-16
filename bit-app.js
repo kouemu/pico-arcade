@@ -44,6 +44,7 @@ let profile=loadProfile(),run=null,screen="home",category="cpu",paused=false,mod
 let lastFrame=performance.now(),accumulator=0,lastHud=0,inputPointer=null,lastCheckpoint=0;
 let audio=null,mutedStorage=false;
 const pressed=new Set();
+const attackInputs=new Map();
 const touch={x:0,y:0};
 const shortNumber=new Intl.NumberFormat("ja-JP");
 const num=value=>shortNumber.format(value);
@@ -226,6 +227,7 @@ function renderParts(){
   $("parts").replaceChildren(...cards);
 }
 function clearInput(){
+  attackInputs.clear();
   pressed.clear();inputPointer=null;touch.x=0;touch.y=0;
   $("stick").classList.remove("active");
 }
@@ -256,11 +258,11 @@ function closeDialog(){
 function showGuide(){
   if(run && screen==="battle") paused=true;
   const content=modal("遊び方","QUICK START","guide");
-  copy(content,"15分間生き残るとクリア。クリック・タップで狙った方向に基本武器を発動。Spaceや下の攻撃ボタンでは近くの敵を自動照準します。追加装備は自動で作動します。敵が落とす経験値に近づいて回収し、レベルアップごとに装備や能力を選びます。中断したダイブはホームから再開できます。");
+  copy(content,"15分間生き残るとクリア。基本攻撃を発動するたびに経験値を獲得します。左右で照準を360度回転し、離すとその角度を保持します。攻撃ボタンは長押しで連射できます。敵が落とす経験値に近づいて回収し、レベルアップごとに装備や能力を選びます。中断したダイブはホームから再開できます。");
   const list=node("div",undefined,"guide-list");
   const entries=[
-    ["操作",["PC：WASDで移動、← →で向きを変更、↑ または ↓ で向いている方向に基本攻撃。強化は ↑ ↓ で選び、Enter で獲得。PCIeスキルは数字キー 1–6、一時停止は Esc。", "スマホ：フィールドをドラッグして移動。PCIeスキルは画面下のボタン。縦横どちらでもプレイできます。"]],
-    ["ビルドとパラメータ",["攻撃力に武器の倍率が掛かります。攻撃頻度倍率・クリティカル倍率・防御力はハードウェアで固定されます。", "クリティカル率100%超過分は1%につき倍率 +0.01。防御率100%超過分は1%につき防御力 +0.1。", "HPはヘルスポイント。ホームページではありません。防御に成功すると防御力分のダメージを軽減します。"]],
+    ["操作",["PC：WASDで移動、← →で照準を回転、Spaceで照準方向に攻撃。マウスクリックで狙った方向に攻撃。強化は ↑ ↓ で選び、Enter で獲得。PCIeスキルは数字キー 1–6、一時停止は Esc。", "スマホ：ドラッグで移動。左右の矢印で照準を回転、中央の基本攻撃ボタンでその方向に攻撃。PCIeスキルは画面下のボタン。縦横どちらでもプレイできます。"]],
+    ["ビルドとパラメータ",["攻撃力に武器の倍率が掛かります。基本攻撃強化アイテムで基本攻撃の頻度や獲得経験値を増やせます。", "クリティカル率100%超過分は1%につき倍率 +0.01。防御率100%超過分は1%につき防御力 +0.1。", "HPはヘルスポイント。ホームページではありません。防御に成功すると防御力分のダメージを軽減します。"]],
     ["ハードウェアと難易度",["クレジットで買ったパーツは敗北しても残ります。メモリ容量の範囲内でアイテムを装備できます。更新でサイズが変わることがあり、容量を超える候補は出ません。基本武器は容量を消費しません。電源ポートを付けるとエンドレスになります。", "スタンダードでは3:00、6:30、10:00、13:00にボスが出現。アシストは被ダメージと出現密度を抑え、ボスへの与ダメージを上げます。", "敵の強さはスポーン時に固定され、試合開始時は ×1.00 です。"]],
     ["クレジット",["16体撃破ごとに1 CR、28秒生存ごとに1 CR。ボス撃破で10 CR、クリアで115 CR。拾った通貨とマイニング分も終了時に精算します。"]],
   ];
@@ -280,7 +282,7 @@ function startRun(){
   showScreen("battle");renderInventory();renderHud();
   chirp(490,.16);
   if(run.state!=="play") showReward();
-  else if(!restored) notice(run,SYSTEMS[run.basic.id].name,"クリック・タップで攻撃");
+  else if(!restored) notice(run,SYSTEMS[run.basic.id].name,"← → で回転 ・ 中央ボタンか Space で攻撃");
 }
 function showReward(){
   const box=run.state==="box";
@@ -293,10 +295,11 @@ function showReward(){
   bitDraw(portrait.getContext("2d"),38,85,1,{scale:2,idleBounce:false});
   status.append(portrait,node("b","ﾋﾞｯﾄﾁｬﾝ"));
   const stats=run.stats;
+  const modifiers=basicModifiers(run);
   const readings=[
     ["HP",Math.ceil(run.hero.hp)+"/"+stats.hp],["攻撃力",stats.atk.toFixed(1)],
     ["移動速度",Math.round(stats.speed)],["会心率",stats.crit.toFixed(1)+"%"],
-    ["回収範囲",Math.round(stats.range)],["攻撃頻度","×"+stats.freq.toFixed(2)],
+    ["回収範囲",Math.round(stats.range)],["基本頻度","×"+modifiers.freq.toFixed(2)],["攻撃XP","×"+modifiers.xp.toFixed(2)],
     ["使用容量",usedCapacity(run)+"/"+stats.capacity]
   ];
   for(const [label,value] of readings){
@@ -324,8 +327,10 @@ function showReward(){
     el.style.setProperty("--accent",opt.color);
     const update=opt.weapon?itemUpdate(run,opt.id):null;
     const level=update?update.level:opt.basic?Math.min(6,run.basic.level+(box?2:1)):0;
-    const tag=opt.basic?"基本武器":opt.upgrade?"更新":opt.weapon?"自動":"能力";
-    el.append(node("strong",opt.icon),node("b",opt.name+(level?(opt.upgrade||opt.basic?" → Lv.":" Lv.")+level:"")),node("small",tag+" ・ "+opt.desc));
+    const passive=BASIC_MODULES[opt.id];
+    const description=passive?moduleDescription(opt.id,level):opt.desc;
+    const tag=passive?"基本攻撃強化":opt.basic?"基本武器":opt.upgrade?"更新":opt.weapon?"自動":"能力";
+    el.append(node("strong",opt.icon),node("b",opt.name+(level?(opt.upgrade||opt.basic?" → Lv.":" Lv.")+level:"")),node("small",tag+" ・ "+description));
     if(update){
       const size=update.equipped?update.before+" → "+update.after:update.after;
       const total=usedCapacity(run)-update.before+update.after;
@@ -407,7 +412,7 @@ function showItem(w){
   paused=true;
   const item=WEAPONS[w.id];
   const content=modal(item.name+" Lv."+w.level,"AUTO ITEM","pause");
-  copy(content,item.desc);
+  copy(content,item.passive?moduleDescription(w.id,w.level):item.desc);
   copy(content,"サイズ "+itemSize(w.id,w.level)+"　使用容量 "+usedCapacity(run)+" / "+run.stats.capacity);
   if(ITEM_SIZES[w.id]) copy(content,"Lv.1〜6　"+ITEM_SIZES[w.id].join(" → "));
   controls(content,["再開",()=>{paused=false;closeDialog();},"primary"]);
@@ -434,9 +439,9 @@ function renderHud(){
   $("hp-bar").classList.toggle("danger",hero.hp/stats.hp<.28);
   const basic=run.basic,base=SYSTEMS[basic.id];
   const action=$("basic");
-  action.textContent=base.icon+" "+base.name+" Lv."+basic.level+" "+(basic.left>0?basic.left.toFixed(1)+"s":"攻撃");
-  action.title=basic.id+" ・ "+basicDetail(basic.id,basic.level);
-  action.style.setProperty("--ready",100*(1-basic.left*stats.freq/base.period)+"%");
+  action.textContent=base.icon+" "+base.name+" "+(basic.left>0?basic.left.toFixed(1)+"s":"基本攻撃");
+  action.title=basic.id+" Lv."+basic.level+" ・ "+basicDetail(basic.id,basic.level);
+  action.style.setProperty("--ready",100*Math.max(0,1-basic.left*basicModifiers(run).freq/base.period)+"%");
   action.setAttribute("aria-disabled",String(basic.left>0));
   $("run-mode").textContent=run.endless?"ENDLESS":"SURVIVAL";
   $("time").textContent=clock(run.time);
@@ -445,7 +450,7 @@ function renderHud(){
   $("lv").textContent="LV "+run.level;
   const limit=levelCost(run.level);
   $("xp-bar").value=run.xp/limit;
-  $("xp-text").textContent=run.xp+"/"+limit;
+  $("xp-text").textContent=Math.floor(run.xp)+"/"+limit;
   $("kills").textContent="✕ "+run.kills;
   $("coins").textContent="◈ "+num(run.coins);
   $("spawn-scale").textContent="×"+multiplier(run.time).toFixed(2);
@@ -493,10 +498,7 @@ function animate(now){
       accumulator+=Math.min(.10,elapsed);
       while(accumulator>=1/60 && run.state==="play"){
         stepRun(run,1/60,movement());
-        if(pressed.has("ArrowLeft") || pressed.has("ArrowRight")){
-          run.hero.facing=pressed.has("ArrowLeft")?-1:1;
-        }
-        if(pressed.has("ArrowUp") || pressed.has("ArrowDown")) attackForward();
+        if(attackInputs.size && run.state==="play") updateAimControls(1/60);
         accumulator-=1/60;
       }
       for(const event of run.events){
@@ -542,10 +544,11 @@ function catalogCard(id){
     card.append(portrait,title,node("p",CODEX[id]));
   }else{
     title.prepend(node("span",item.icon));
-    const meta=[basic?id:"自動",item.period+"秒"];
+    const meta=item.passive?["常時発動","Lv.1"]:[basic?id:"自動",item.period+"秒"];
     if(item.mult) meta.push("攻撃力 ×"+item.mult);
     card.append(title,node("small",meta.join(" ・ ")),node("p",item.desc));
     if(!basic){
+      if(item.passive) card.append(node("p","Lv.6　"+moduleDescription(id,6)));
       card.append(node("p","サイズ（Lv.1〜6）　"+ITEM_SIZES[id].join(" → "),"size-steps"));
     }
     if(basic){
@@ -608,28 +611,16 @@ dialog.addEventListener("cancel",event=>{
 });
 document.addEventListener("keydown",event=>{
   if(event.metaKey || event.ctrlKey || event.altKey || screen!=="battle" || !run || dialog.open) return;
-  if(event.code==="Space"){
-    event.preventDefault();
-    if(!event.repeat) attack();
-    return;
-  }
   if(event.code==="Escape"){
     event.preventDefault();if(!event.repeat) pauseRun();return;
   }
   if(run.state!=="play" || paused) return;
-  if(event.code==="ArrowLeft" || event.code==="ArrowRight"){
+  if(["ArrowLeft","ArrowRight","Space"].includes(event.code)){
     event.preventDefault();
-    if(event.repeat) return;
-    run.hero.facing=event.code==="ArrowLeft"?-1:1;
-    pressed.delete(run.hero.facing===1?"ArrowLeft":"ArrowRight");
-    pressed.add(event.code);
-    return;
-  }
-  if(event.code==="ArrowUp" || event.code==="ArrowDown"){
-    event.preventDefault();
-    if(event.repeat) return;
-    pressed.add(event.code);
-    attackForward();
+    if(!event.repeat){
+      const direction=event.code==="Space"?0:event.code==="ArrowLeft"?-1:1;
+      startAimControl(event.code,direction);
+    }
     return;
   }
   if(/^Key[WASD]$/.test(event.code)){
@@ -637,20 +628,49 @@ document.addEventListener("keydown",event=>{
   }
   if(/^Digit[1-6]$/.test(event.code) && !event.repeat) useAbility(Number(event.code.slice(-1))-1);
 });
-document.addEventListener("keyup",event=>pressed.delete(event.code));
-function attackForward(){
-  const p=run.hero;
-  if(run.basic.left<=0) attack({x:p.x+p.facing,y:p.y});
+document.addEventListener("keyup",event=>{
+  pressed.delete(event.code);
+  attackInputs.delete(event.code);
+});
+function applyAimControl(direction){
+  if(direction) setAim(run.hero,run.hero.angle+direction*Math.PI/60);
+  else attack();
+}
+function startAimControl(key,direction){
+  attackInputs.set(key,direction);
+  applyAimControl(direction);
+}
+function updateAimControls(dt){
+  let turn=0,fire=false;
+  for(const direction of attackInputs.values()){
+    if(direction===0) fire=true;
+    else turn+=direction;
+  }
+  if(turn) setAim(run.hero,run.hero.angle+Math.sign(turn)*Math.PI*dt);
+  if(fire && run.basic.left<=0) attack();
 }
 function attack(target){
   if(paused || dialog.open || screen!=="battle" || !basicAttack(run,target)) return;
   chirp(340,.07);
   renderHud();
 }
-$("basic").onclick=()=>attack();
+for(const [id,direction] of [["fire-left",-1],["basic",0],["fire-right",1]]){
+  const control=$(id);
+  control.addEventListener("pointerdown",event=>{
+    if(event.button!==0 || paused || dialog.open || run?.state!=="play") return;
+    control.setPointerCapture(event.pointerId);
+    startAimControl(event.pointerId,direction);
+  });
+  for(const type of ["pointerup","pointercancel","lostpointercapture"]){
+    control.addEventListener(type,event=>attackInputs.delete(event.pointerId));
+  }
+  control.onclick=event=>{
+    if(event.detail===0 && run?.state==="play" && !paused && !dialog.open) applyAimControl(direction);
+  };
+}
 function releasePointer(event){
   if(inputPointer?.id!==event.pointerId) return;
-  if(event.type==="pointerup" && !inputPointer.dragged){
+  if(event.type==="pointerup" && event.pointerType!=="touch" && !inputPointer.dragged){
     const rect=canvas.getBoundingClientRect(),p=run.hero;
     const centerX=Math.round(clamp(p.x,-WORLD.w/2+canvas.width*.24,WORLD.w/2-canvas.width*.24));
     const centerY=Math.round(clamp(p.y,-WORLD.h/2+canvas.height*.24,WORLD.h/2-canvas.height*.24));

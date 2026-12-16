@@ -245,3 +245,16 @@ progress::-moz-progress-bar{background:#8fe6a9}
 .reward .capacity-change{grid-column:2;color:var(--mint);font:12px var(--mono)}
 .catalog-grid .size-steps{font-size:12px;color:var(--mint)}
 .memory-meter{position:sticky;left:0;flex:none;color:var(--mint);font-size:11px}
+
+#attack-pad{display:flex;align-items:stretch;gap:5px;user-select:none}
+#attack-pad button{touch-action:none;min-height:44px;-webkit-touch-callout:none}
+#fire-left,#fire-right{font:700 23px var(--mono);min-width:46px;color:var(--mint)}
+#attack-pad #basic{min-width:0;width:194px;white-space:nowrap}
+@media(max-width:570px){
+  #attack-pad{width:100%}
+  #attack-pad #basic{flex:1;font-size:11px;padding-inline:2px}
+  #fire-left,#fire-right{width:18%}
+  #inventory .item{min-height:32px}
+  .battle-foot{padding-bottom:4px}
+  #notice span{white-space:normal}
+}
