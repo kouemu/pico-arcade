@@ -236,3 +236,12 @@ progress::-moz-progress-bar{background:#8fe6a9}
   .reward small{font-size:11px}
   .reward-panel{gap:4px}
 }
+
+.part-tools{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;margin-bottom:8px}
+.part-tools input{min-width:0;background:#101b26;border:1px solid var(--line);padding:6px 9px;color:var(--text);font-size:16px}
+.part-tools select{font-size:12px}
+#part-count{grid-column:1/-1;color:var(--muted)}
+#parts{max-height:68dvh;overflow:auto}
+.reward .capacity-change{grid-column:2;color:var(--mint);font:12px var(--mono)}
+.catalog-grid .size-steps{font-size:12px;color:var(--mint)}
+.memory-meter{position:sticky;left:0;flex:none;color:var(--mint);font-size:11px}

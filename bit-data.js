@@ -21,7 +21,7 @@ const memory = [
   ["SD",1.12,[52,74,115,169,240],n=>(n+1)*2],
   ["DDR",1.23,[77,102,147,218,315],n=>n+3]
 ];
-for(const [family,freq,costs,slots] of memory) costs.forEach((cost,i)=>part("ram",family+i,cost,{freq:freq+i*.025,slots:slots(i)}));
+for(const [family,freq,costs,units] of memory) costs.forEach((cost,i)=>part("ram",family+i,cost,{freq:freq+i*.025,capacity:units(i)*4}));
 part("drive","CD-ROM",32,{hp:25,speed:8,crit:8,block:15});
 const drives=[
   ["フラッシュ",["8GB","16GB","32GB","64GB","128GB"],[31,38,48,62,85],8,12,15,10],
@@ -68,6 +68,110 @@ part("pcie","電源ポート",135,{trait:"power",endless:true});
 part("pcie","Wi-Fi 7",448,{trait:"radio",range:44,skill:"magnet",cooldown:25});
 part("pcie","TOSLINKブリッジ",196,{trait:"audio",critDamage:.18,skill:"shock",cooldown:30});
 part("pcie","SFP+リンク",360,{trait:"port",hp:17,block:17,skill:"shield",cooldown:26});
+// Families trade off throughput, durability and mobility across six generations.
+const processorFamilies=[
+  // name, base cost, attack, defense, HP, speed
+  ["Zeta Z",98,8,3,73,109],["Pico RV",120,10,3,74,115],
+  ["AMR Swift",185,11,3,76,123],["inter Atomix",160,10,4,84,112],
+  ["RISC Nova",315,13,5,88,118],["Kite DSP",280,15,3,78,116],
+  ["inter Cobalt",420,14,6,97,114],["NexZen",510,17,5,93,117],
+  ["AMR Glacier",680,14,7,111,109],["inter Vector",920,19,6,100,119],
+  ["Orion EP",1450,20,8,122,108],["星雲 SX",2200,23,8,118,112]
+];
+for(const [name,cost,atk,def,hp,speed] of processorFamilies){
+  for(let i=0;i<6;i++){
+    part("cpu",name+(i+1)+"00",Math.round(cost*1.42**i),{
+      atk:atk+Math.round(i*1.55),def:def+Math.floor(i/2),hp:hp+5*i,speed:speed+2*i
+    });
+  }
+}
+
+const ramFamilies=[
+  ["SRAM",1.44,4,2,76],["PSRAM",1.03,9,4,41],
+  ["LPDDR",1.22,11,3,89],["GDDR",1.36,8,3,145],
+  ["ECC",1.10,16,5,126],["RDIMM",1.06,20,6,175],
+  ["SO-DIMM",1.16,10,4,64],["HBM",1.32,16,4,350],
+  ["MRAM",1.28,9,3,104],["eDRAM",1.18,12,4,96]
+];
+for(const [name,freq,capacity,step,cost] of ramFamilies){
+  for(let i=0;i<6;i++){
+    part("ram",name+"-"+(i+1),Math.round(cost*1.36**i),{
+      freq:freq+.02*i,capacity:capacity+step*i
+    });
+  }
+}
+
+// Keep the media name first so every variant shares its family's boot OS list.
+const storageLines=[
+  ["フラッシュ","Nano",40,9,15,14,8],["フラッシュ","Secure",65,13,10,9,23],
+  ["フラッシュ","Turbo",90,8,17,19,9],["SDカード","micro",49,16,15,13,16],
+  ["SDカード","UHS",78,19,18,19,13],["SDカード","耐久",110,25,11,11,25],
+  ["HDD","Eco",90,43,5,8,24],["HDD","NAS",156,49,4,9,31],
+  ["HDD","SAS",210,40,10,15,25],["SSD","SATA",126,26,21,13,18],
+  ["SSD","NVMe",230,25,26,19,15],["SSD","Pro",340,34,24,16,24]
+];
+for(const [family,line,cost,hp,speed,crit,block] of storageLines){
+  const sizes=family==="HDD" || family==="SSD"?["512GB","1TB","2TB","4TB","8TB"]:["32GB","64GB","128GB","256GB","512GB"];
+  sizes.forEach((size,i)=>part("drive",family+" "+line+" "+size,Math.round(cost*1.51**i),{
+    hp:hp+4*i,speed:speed+2*i,crit:crit+4*i,block:block+5*i
+  }));
+}
+
+const boardLines=[
+  // name, cost, PCIe, CPU, RAM, drives, range, CPU/RAM/drive/PCIe factors
+  ["Palm",95,1,1,1,1,39,.96,1.04,.96,1],
+  ["Mini-ITX",195,1,1,2,2,40,1.06,1,1.03,1],
+  ["Portable",175,2,1,2,1,41,1,1.07,.98,1.03],
+  ["Router",255,3,1,1,2,51,.98,1,1,1.12],
+  ["Studio",410,3,1,2,3,44,1.03,1.04,1.06,1.11],
+  ["OC-Lab",565,2,1,3,2,40,1.15,1.08,1,.99],
+  ["Edge",730,2,2,2,2,46,1.05,1.06,1.03,1.05],
+  ["Vault",955,2,1,3,5,52,1,1.04,1.15,1],
+  ["Compute",1580,4,2,4,3,47,1.17,1.05,1.05,1.09],
+  ["Render",2070,6,2,3,3,44,1.09,1.06,1.07,1.19]
+];
+for(const [name,cost,pcie,cpu,ram,drive,range,processor,memory,storage,card] of boardLines){
+  for(const [edition,price,boost,extra] of [["Lite",1,0,0],["Plus",1.35,.025,3],["Max",1.86,.05,6]]){
+    part("board",name+" "+edition,Math.round(cost*price),{
+      limits:{pcie,cpu,ram,drive},range:range+extra,
+      cpuScale:processor+boost,ramScale:memory+boost,driveScale:storage+boost,pcieScale:card+boost
+    });
+  }
+}
+
+const expansionLines=[
+  // name, base cost, passive bonuses per tier, optional active skill and base cooldown
+  ["BeForce MX",92,{atk:1.12,freq:.021}],
+  ["Nadeon Prism",145,{atk:.77,critDamage:.115}],
+  ["Vega Matrix",165,{atk:1.26,crit:2}],
+  ["RP Array",110,{freq:.045,critDamage:.04}],
+  ["Tensor Core",225,{atk:1.15,critDamage:.085}],
+  ["FPGA",133,{freq:.035,def:.65}],
+  ["RAID",85,{hp:5,block:3}],
+  ["TPM",66,{def:.7,block:2}],
+  ["NIC Flow",96,{speed:2,range:4}],
+  ["GigaWave",72,{range:6},"magnet",43],
+  ["Mesh Link",98,{range:4,crit:2},"magnet",39],
+  ["StarNav",135,{range:5,speed:1},"magnet",38],
+  ["Echo DSP",115,{critDamage:.05},"shock",40],
+  ["Pulse DAC",89,{crit:2.5},"shock",42],
+  ["Bass Boost",160,{atk:.6},"shock",39],
+  ["Optic Link",103,{hp:3,block:1.5},"shield",45],
+  ["USB-C Hub",72,{hp:4},"shield",48],
+  ["Power Guard",145,{def:.55,block:1.5},"shield",43]
+];
+for(const [line,cost,bonuses,skill,period] of expansionLines){
+  for(let tier=1;tier<=5;tier++){
+    const stats={};
+    for(const [key,value] of Object.entries(bonuses)) stats[key]=Number((value*tier).toFixed(3));
+    if(skill){
+      stats.skill=skill;
+      stats.cooldown=period-tier*3;
+    }
+    part("pcie",line+" "+tier*100,Math.round(cost*tier**1.46),stats);
+  }
+}
+
 const PART_INDEX = Object.fromEntries(Object.entries(PARTS).map(([type,list])=>[type,new Map(list.map(item=>[item.id,item]))]));
 
 const STAT_NAMES={atk:"攻撃力",freq:"攻撃頻度倍率",critDamage:"クリティカル倍率",crit:"クリティカル率",def:"防御力",block:"防御率",speed:"速度",hp:"HP",range:"回収範囲"};
@@ -75,7 +179,7 @@ const STAT_KEYS=Object.keys(STAT_NAMES);
 const HARDWARE_KEYS=["cpu","ram","drive","pcie"];
 function calculateBuild(build){
   const board=PART_INDEX.board.get(build.board) || PART_INDEX.board.get(STARTER.board);
-  const stats={atk:0,freq:0,critDamage:1.65,crit:0,def:0,block:0,speed:0,hp:0,range:board.range,slots:0,skills:[],endless:false};
+  const stats={atk:0,freq:0,critDamage:1.65,crit:0,def:0,block:0,speed:0,hp:0,range:board.range,capacity:0,skills:[],endless:false};
   const fitted={};
   for(const type of HARDWARE_KEYS){
     const items=(build[type] || []).slice(0,board.limits[type]).map(id=>PART_INDEX[type].get(id));
@@ -98,7 +202,7 @@ function calculateBuild(build){
         }
         stats[key]+=item[key]*weight;
       }
-      if(type==="ram") stats.slots+=item.slots;
+      if(type==="ram") stats.capacity+=item.capacity;
       if(item.skill) stats.skills.push({id:item.id,kind:item.skill,cooldown:item.cooldown/scale});
       if(item.endless) stats.endless=true;
     }
@@ -126,7 +230,7 @@ function describePart(item){
   return [
     ...(item.type==="drive"?[systemsFor(item.id).join(" / ")]:[]),
     ...STAT_KEYS.filter(key=>item[key]).map(key=>`${STAT_NAMES[key]} ${["freq","critDamage"].includes(key)?item[key].toFixed(2):item[key]}${["crit","block"].includes(key)?"%":""}`),
-    ...(item.slots===undefined?[]:[`アイテム枠 ${item.slots}`]),
+    ...(item.capacity===undefined?[]:[`容量 ${item.capacity}`]),
     ...(item.endless?["エンドレスモード"]:[]),
     ...(item.skill?[`${SKILLS[item.skill].name} / ${item.cooldown}秒`]:[])
   ].join("  ·  ");
@@ -149,20 +253,20 @@ const WEAPONS = {
 };
 
 const ENEMIES = {
-  green:{name:"グリーンバグ",hp:10,atk:7,speed:30,r:10,xp:2,color:"#78ed82"},
-  yellow:{name:"イエローバグ",hp:27,atk:9,speed:31,r:11,xp:4,color:"#f4ce64",freq:1,range:146},
-  red:{name:"レッドバグ",hp:31,atk:14,speed:52,r:11,xp:5,color:"#ff6e78",freq:1},
-  slime:{name:"トロイスライム",hp:15,atk:5,speed:36,r:16,xp:1,color:"#aa83ff"},
-  gallium:{name:"ガリウム",hp:38,atk:12,speed:74,r:15,xp:5,color:"#99b5d1"},
-  ghost:{name:"404Not Found",hp:31,atk:10,speed:44,r:12,xp:5,color:"#b8e4ff"},
-  silver:{name:"シルバーバグ",hp:82,atk:9,speed:96,r:12,xp:48,color:"#dbedf7",rare:true},
-  gold:{name:"ゴールドバグ",hp:82,atk:9,speed:96,r:12,xp:3,color:"#ffcd56",rare:true},
-  rainbow:{name:"レインボーバグ",hp:82,atk:9,speed:96,r:12,xp:3,color:"#ff9ada",rare:true},
-  nyan:{name:"Nyan Cat",hp:78,atk:5,speed:172,r:14,xp:12,color:"#ffb1db"},
-  sun:{name:"SUN",hp:510,atk:10,speed:20,r:30,xp:44,color:"#ffd077",boss:true,freq:1},
-  chrome:{name:"クロームちゃん",hp:940,atk:11,speed:34,r:24,xp:56,color:"#79c2ff",boss:true,freq:1},
-  nullpo:{name:"ぬるぽ",hp:1500,atk:15,speed:35,r:22,xp:70,color:"#ecf8ec",boss:true,freq:1},
-  blue:{name:"ブルースクリーン",hp:1950,atk:12,speed:25,r:30,xp:82,color:"#788dff",boss:true,freq:1}
+  green:{name:"グリーンバグ",hp:11,atk:7,speed:30,r:10,xp:2,color:"#78ed82"},
+  yellow:{name:"イエローバグ",hp:30,atk:9,speed:31,r:11,xp:4,color:"#f4ce64",freq:1,range:146},
+  red:{name:"レッドバグ",hp:35,atk:14,speed:52,r:11,xp:5,color:"#ff6e78",freq:1},
+  slime:{name:"トロイスライム",hp:17,atk:5,speed:36,r:16,xp:1,color:"#aa83ff"},
+  gallium:{name:"ガリウム",hp:43,atk:12,speed:74,r:15,xp:5,color:"#99b5d1"},
+  ghost:{name:"404Not Found",hp:35,atk:10,speed:44,r:12,xp:5,color:"#b8e4ff"},
+  silver:{name:"シルバーバグ",hp:92,atk:9,speed:96,r:12,xp:48,color:"#dbedf7",rare:true},
+  gold:{name:"ゴールドバグ",hp:92,atk:9,speed:96,r:12,xp:3,color:"#ffcd56",rare:true},
+  rainbow:{name:"レインボーバグ",hp:92,atk:9,speed:96,r:12,xp:3,color:"#ff9ada",rare:true},
+  nyan:{name:"Nyan Cat",hp:87,atk:5,speed:172,r:14,xp:12,color:"#ffb1db"},
+  sun:{name:"SUN",hp:663,atk:10,speed:20,r:30,xp:44,color:"#ffd077",boss:true,freq:1},
+  chrome:{name:"クロームちゃん",hp:1222,atk:11,speed:34,r:24,xp:56,color:"#79c2ff",boss:true,freq:1},
+  nullpo:{name:"ぬるぽ",hp:1950,atk:15,speed:35,r:22,xp:70,color:"#ecf8ec",boss:true,freq:1},
+  blue:{name:"ブルースクリーン",hp:2535,atk:12,speed:25,r:30,xp:82,color:"#788dff",boss:true,freq:1}
 };
 const CODEX={
   green:"最もよく出現するクモ型。集団で追いかけてくる。",
@@ -184,7 +288,7 @@ const BOSS_SCHEDULE=[{t:180,id:"sun"},{t:390,id:"chrome"},{t:600,id:"nullpo"},{t
 const RUN_DURATION=900;
 
 function multiplier(time){
-  return 1+.93*(Math.max(0,time)/RUN_DURATION)**1.45;
+  return 1+1.04*(Math.max(0,time)/RUN_DURATION)**1.45;
 }
 function criticalMultiplier(base,rate){
   return base+Math.max(0,rate-100)/100;

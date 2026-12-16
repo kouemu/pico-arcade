@@ -103,7 +103,7 @@ function renderHome(){
   const {stats,valid,board}=calculateBuild(profile.build);
   const os=profile.checkpoint?.basic?.id || bootOS(profile.build);
   $("basic-info").textContent=os?os+"  /  "+SYSTEMS[os].name+"　"+SYSTEMS[os].desc:"起動ドライブを装備してください";
-  const values=[[CATEGORIES.board,board.id],["CPU",profile.build.cpu.filter(Boolean).join(" / ")||"—"],["アイテム枠",String(stats.slots)],["モード",stats.endless?"エンドレス":"15分"]];
+  const values=[[CATEGORIES.board,board.id],["CPU",profile.build.cpu.filter(Boolean).join(" / ")||"—"],["アイテム容量",String(stats.capacity)],["モード",stats.endless?"エンドレス":"15分"]];
   $("loadout-summary").replaceChildren(...values.map(([label,value])=>{
     const el=node("span");el.append(node("small",label),node("b",value));return el;
   }));
@@ -174,7 +174,7 @@ function renderWorkshop(){
   $("fittings").replaceChildren(...groups);
   const invalid=STAT_KEYS.filter(key=>stats[key]<=0);
   $("build-status").classList.toggle("invalid",!valid);
-  $("build-status").textContent=valid?`起動可能 · アイテム枠 ${stats.slots} · ${stats.endless?"エンドレス":"15分"}`:
+  $("build-status").textContent=valid?`起動可能 · アイテム容量 ${stats.capacity} · ${stats.endless?"エンドレス":"15分"}`:
     "起動不可 · "+invalid.map(key=>STAT_NAMES[key]).join("、")+" が0";
   $("build-stats").replaceChildren(...STAT_KEYS.map(key=>{
     const el=node("div");
@@ -185,12 +185,26 @@ function renderWorkshop(){
 }
 function renderShop(){
   const tabs=Object.entries(CATEGORIES).map(([id,label])=>{
-    const item=button(label,()=>{category=id;renderShop();$(`cat-${id}`)?.focus();});
+    const item=button(label,()=>{category=id;$("part-search").value="";renderShop();$(`cat-${id}`)?.focus();});
     item.id=`cat-${id}`;
     item.setAttribute("aria-pressed",String(category===id));return item;
   });
   $("tabs").replaceChildren(...tabs);
-  const cards=PARTS[category].map((item,index)=>{
+  renderParts();
+}
+function renderParts(){
+  const query=$("part-search").value.normalize("NFKC").toLowerCase().trim();
+  const order=$("part-order").value;
+  const parts=PARTS[category].filter(item=>{
+    const text=item.id+" "+describePart(item);
+    return text.normalize("NFKC").toLowerCase().includes(query);
+  });
+  if(order==="cheap") parts.sort((a,b)=>a.cost-b.cost);
+  if(order==="premium") parts.sort((a,b)=>b.cost-a.cost);
+  if(order==="owned") parts.sort((a,b)=>(profile.owned[category][b.id]||0)-(profile.owned[category][a.id]||0));
+  $("part-count").textContent=parts.length+" / "+PARTS[category].length+" 件";
+  const cards=parts.map(item=>{
+    const index=PARTS[category].indexOf(item);
     const row=node("div",undefined,"part");
     const title=node("div"),owned=profile.owned[category][item.id]||0;
     title.append(node("b",item.id),node("small",describePart(item)),node("small","所持 "+owned));
@@ -208,6 +222,7 @@ function renderShop(){
     buy.setAttribute("aria-label",item.id+" を "+item.cost+" CRで購入");
     row.append(title,buy);return row;
   });
+  if(!cards.length) cards.push(node("p","一致するパーツがありません。","modal-copy"));
   $("parts").replaceChildren(...cards);
 }
 function clearInput(){
@@ -246,7 +261,7 @@ function showGuide(){
   const entries=[
     ["操作",["PC：WASDで移動、← →で向きを変更、↑ または ↓ で向いている方向に基本攻撃。強化は ↑ ↓ で選び、Enter で獲得。PCIeスキルは数字キー 1–6、一時停止は Esc。", "スマホ：フィールドをドラッグして移動。PCIeスキルは画面下のボタン。縦横どちらでもプレイできます。"]],
     ["ビルドとパラメータ",["攻撃力に武器の倍率が掛かります。攻撃頻度倍率・クリティカル倍率・防御力はハードウェアで固定されます。", "クリティカル率100%超過分は1%につき倍率 +0.01。防御率100%超過分は1%につき防御力 +0.1。", "HPはヘルスポイント。ホームページではありません。防御に成功すると防御力分のダメージを軽減します。"]],
-    ["ハードウェアと難易度",["クレジットで買ったパーツは敗北しても残ります。アイテム枠はメモリから決まり、電源ポートを付けるとエンドレスになります。", "スタンダードでは3:00、6:30、10:00、13:00にボスが出現。アシストは被ダメージと出現密度を抑え、ボスへの与ダメージを上げます。", "敵の強さはスポーン時に固定され、試合開始時は ×1.00 です。"]],
+    ["ハードウェアと難易度",["クレジットで買ったパーツは敗北しても残ります。メモリ容量の範囲内でアイテムを装備できます。更新でサイズが変わることがあり、容量を超える候補は出ません。基本武器は容量を消費しません。電源ポートを付けるとエンドレスになります。", "スタンダードでは3:00、6:30、10:00、13:00にボスが出現。アシストは被ダメージと出現密度を抑え、ボスへの与ダメージを上げます。", "敵の強さはスポーン時に固定され、試合開始時は ×1.00 です。"]],
     ["クレジット",["16体撃破ごとに1 CR、28秒生存ごとに1 CR。ボス撃破で10 CR、クリアで115 CR。拾った通貨とマイニング分も終了時に精算します。"]],
   ];
   for(const [summary,lines] of entries){
@@ -282,7 +297,7 @@ function showReward(){
     ["HP",Math.ceil(run.hero.hp)+"/"+stats.hp],["攻撃力",stats.atk.toFixed(1)],
     ["移動速度",Math.round(stats.speed)],["会心率",stats.crit.toFixed(1)+"%"],
     ["回収範囲",Math.round(stats.range)],["攻撃頻度","×"+stats.freq.toFixed(2)],
-    ["装備枠",run.weapons.length+"/"+stats.slots]
+    ["使用容量",usedCapacity(run)+"/"+stats.capacity]
   ];
   for(const [label,value] of readings){
     const line=node("div",undefined,"reading");
@@ -307,10 +322,15 @@ function showReward(){
     const el=button("",()=>select(index),"reward");
     el.setAttribute("aria-pressed","false");
     el.style.setProperty("--accent",opt.color);
-    const equipped=opt.basic?run.basic:run.weapons.find(w=>w.id===opt.id);
-    const level=equipped?Math.min(6,equipped.level+(box?2:1)):0;
+    const update=opt.weapon?itemUpdate(run,opt.id):null;
+    const level=update?update.level:opt.basic?Math.min(6,run.basic.level+(box?2:1)):0;
     const tag=opt.basic?"基本武器":opt.upgrade?"更新":opt.weapon?"自動":"能力";
-    el.append(node("strong",opt.icon),node("b",opt.name+(level?" → Lv."+level:"")),node("small",tag+" ・ "+opt.desc));
+    el.append(node("strong",opt.icon),node("b",opt.name+(level?(opt.upgrade||opt.basic?" → Lv.":" Lv.")+level:"")),node("small",tag+" ・ "+opt.desc));
+    if(update){
+      const size=update.equipped?update.before+" → "+update.after:update.after;
+      const total=usedCapacity(run)-update.before+update.after;
+      el.append(node("small","サイズ "+size+"　獲得後 "+total+" / "+stats.capacity,"capacity-change"));
+    }
     row.append(el);
   });
   const footer=node("div",undefined,"reward-footer");
@@ -388,6 +408,8 @@ function showItem(w){
   const item=WEAPONS[w.id];
   const content=modal(item.name+" Lv."+w.level,"AUTO ITEM","pause");
   copy(content,item.desc);
+  copy(content,"サイズ "+itemSize(w.id,w.level)+"　使用容量 "+usedCapacity(run)+" / "+run.stats.capacity);
+  if(ITEM_SIZES[w.id]) copy(content,"Lv.1〜6　"+ITEM_SIZES[w.id].join(" → "));
   controls(content,["再開",()=>{paused=false;closeDialog();},"primary"]);
 }
 function renderInventory(){
@@ -396,11 +418,8 @@ function renderInventory(){
     item.title=WEAPONS[w.id].name+" Lv."+w.level;
     item.style.color=WEAPONS[w.id].color;return item;
   });
-  const remaining=Math.max(0,run.stats.slots-items.length);
-  if(remaining){
-    const empty=node("span","□ "+remaining,"item empty");empty.title="空きアイテム枠";items.push(empty);
-  }
-  if(!items.length) items.push(node("span","アイテム枠 0","item empty"));
+  const usage=node("span","容量 "+usedCapacity(run)+"/"+run.stats.capacity,"item memory-meter");
+  items.unshift(usage);
   $("inventory").replaceChildren(...items);
   if($("skill-bar").children.length!==run.skills.length || [...$("skill-bar").children].some((el,i)=>el.dataset.id!==run.skills[i].id)){
     $("skill-bar").replaceChildren(...run.skills.map((skill,index)=>{
@@ -526,6 +545,9 @@ function catalogCard(id){
     const meta=[basic?id:"自動",item.period+"秒"];
     if(item.mult) meta.push("攻撃力 ×"+item.mult);
     card.append(title,node("small",meta.join(" ・ ")),node("p",item.desc));
+    if(!basic){
+      card.append(node("p","サイズ（Lv.1〜6）　"+ITEM_SIZES[id].join(" → "),"size-steps"));
+    }
     if(basic){
       const drives=Object.keys(DRIVE_OS).filter(drive=>DRIVE_OS[drive].includes(id));
       card.append(node("p","対応ドライブ　"+drives.join(" / ")));
@@ -569,6 +591,8 @@ $("open-collection").onclick=()=>{
   window.scrollTo(0,0);
 };
 $("collection-back").onclick=()=>showScreen("home");
+$("part-search").oninput=renderParts;
+$("part-order").onchange=renderParts;
 $("setup").onclick=()=>showScreen("workshop");
 $("back").onclick=()=>showScreen("home");
 $("brand").onclick=()=>showScreen("home");

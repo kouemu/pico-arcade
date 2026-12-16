@@ -253,3 +253,30 @@ const ITEM_GROUPS = {
   "回収・支援":["collector","mint","link","boot","vacuum"]
 };
 const ACTIVE_ITEMS=Object.values(ITEM_GROUPS).flat();
+
+// Memory cost at Lv.1 through Lv.6. Legacy items keep the old one-unit footprint.
+const ITEM_SIZES={
+  pulse:[3,3,4,4,5,5], arc:[5,5,5,6,6,7], proxy:[4,4,4,4,4,4],
+  needle:[3,3,3,3,3,3], root:[6,6,6,5,5,4], gc:[4,4,3,3,2,2],
+  mirror:[4,4,5,5,6,6], ddos:[5,5,6,6,7,7], ping:[2,2,2,2,3,3],
+  firewall:[5,5,5,6,6,6], zip:[5,4,4,3,3,3], heat:[3,3,3,3,3,3],
+  fan:[3,3,4,4,4,4], orbit:[4,4,5,5,5,6], nova:[6,6,7,7,8,8],
+  purge:[5,5,5,5,5,5], cache:[4,4,4,3,3,3], crc:[3,3,3,2,2,2],
+  ups:[5,5,6,6,6,7], restore:[4,4,4,4,4,4], leech:[4,4,5,5,5,5],
+  collector:[3,3,3,3,2,2], mint:[3,3,3,4,4,4], link:[3,3,3,3,3,3],
+  boot:[4,4,4,4,3,3], vacuum:[2,2,2,2,2,2]
+};
+function itemSize(id,level){
+  return ITEM_SIZES[id]?.[level-1] ?? 4;
+}
+function usedCapacity(run){
+  return run.weapons.reduce((total,w)=>total+itemSize(w.id,w.level),0);
+}
+function itemUpdate(run,id){
+  const equipped=run.weapons.find(w=>w.id===id);
+  const current=equipped?.level||0;
+  const level=Math.min(6,current+(run.state==="box"?2:1));
+  const before=current?itemSize(id,current):0;
+  const after=itemSize(id,level);
+  return {equipped,level,before,after,fits:level>current && usedCapacity(run)-before+after<=run.stats.capacity};
+}

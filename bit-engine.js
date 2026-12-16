@@ -465,8 +465,11 @@ function openReward(r){
   const box=r.boxes>0;
   if(!box && !r.pending) return;
   r.state=box?"box":"level";
-  const unlocked=r.weapons.filter(w=>w.level<6).map(w=>weaponOption(w.id,true));
-  const newItems=r.weapons.length<r.stats.slots?ACTIVE_ITEMS.filter(id=>!r.weapons.some(w=>w.id===id)).map(id=>weaponOption(id,false)):[];
+  const unlocked=r.weapons.filter(w=>itemUpdate(r,w.id).fits).map(w=>weaponOption(w.id,true));
+  const newItems=ACTIVE_ITEMS.filter(id=>{
+    const update=itemUpdate(r,id);
+    return !update.equipped && update.fits;
+  }).map(id=>weaponOption(id,false));
   const arsenal=shuffleOptions(newItems,r.random);
   const upgrades=shuffleOptions(unlocked,r.random);
   if(upgrades.length) arsenal.unshift(upgrades.shift());
@@ -486,9 +489,10 @@ function selectReward(r,index){
   if(option.basic){
     r.basic.level=Math.min(6,r.basic.level+(box?2:1));
   }else if(option.weapon){
-    const current=r.weapons.find(w=>w.id===option.id);
-    if(current) current.level=Math.min(6,current.level+(box?2:1));
-    else if(r.weapons.length<r.stats.slots) r.weapons.push({id:option.id,level:box?2:1,left:.1});
+    const update=itemUpdate(r,option.id);
+    if(!update.fits) return false;
+    if(update.equipped) update.equipped.level=update.level;
+    else r.weapons.push({id:option.id,level:update.level,left:.1});
   }else{
     option.effect(r);
     if(box) option.effect(r);
@@ -571,7 +575,13 @@ function restoreRun(data){
     ...data,options,basic,mines:data.mines||[],random:seedRandom(data.seed),
     effects:[],events:[],shots:data.shots.map(shot=>({...shot,used:new Set(shot.used)}))
   };
-  if(options.some(opt=>opt.weapon && !opt.upgrade && !ACTIVE_ITEMS.includes(opt.id))){
+  if(restored.stats.capacity===undefined){
+    // Grandfather already-equipped items for the remainder of a legacy dive.
+    const {slots,...stats}=restored.stats;
+    stats.capacity=Math.max((slots||0)*4,usedCapacity(restored));
+    restored.stats=stats;
+  }
+  if(options.some(opt=>opt.weapon && (!itemUpdate(restored,opt.id).fits || (!opt.upgrade && !ACTIVE_ITEMS.includes(opt.id))))){
     openReward(restored);
   }
   return restored;

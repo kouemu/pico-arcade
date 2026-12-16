@@ -67,6 +67,14 @@
     <section class="small-panel shop">
       <div class="shop-head"><h2>パーツショップ</h2><span>◈ <b id="shop-balance">0</b> CR</span></div>
       <div id="tabs" aria-label="部品カテゴリ"></div>
+      <div class="part-tools">
+        <input id="part-search" type="search" aria-label="パーツを検索" placeholder="名前・性能で検索">
+        <select id="part-order" aria-label="並び順">
+          <option value="series">シリーズ順</option><option value="cheap">安い順</option>
+          <option value="premium">高い順</option><option value="owned">所持数順</option>
+        </select>
+        <small id="part-count" role="status"></small>
+      </div>
       <div id="parts"></div>
     </section>
     <section class="small-panel hardware-stats">
