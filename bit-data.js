@@ -7,7 +7,7 @@ function part(type,id,cost,stats={}){
   PARTS[type].push({type,id,cost,...stats});
 }
 
-const cpuNames=["自作キット（1b）","自作キット（2b）","DT4","inter 8008","inter 8080","S80","hack-16","inter8086","RP2040","EPS32","inter Pentium","AMR","inter core","AMR 64","A0","inter core ultra","M0","inter Xeon","SP2-EE","京","富岳"];
+const cpuNames=["自作キット（1b）","自作キット（2b）","DT4","inter 8008","inter 8080","S80","hack-16","inter8086","RP2040","EPS32","inter Pentium","AMR","inter core","AMR 64","A0","inter core ultra","M0","inter Xeon","SP2-EE","兆","山岳"];
 const cpuCosts=[30,42,64,85,115,143,162,205,94,109,310,390,640,720,805,1270,1020,1840,2660,5980,9600];
 cpuNames.forEach((id,i)=>part("cpu",id,cpuCosts[i],{
   atk:[2,3,5,8,9,10,11,12,11,12,14,15,17,18,19,21,20,23,25,29,33][i],
@@ -229,10 +229,10 @@ function describePart(item){
   }
   return [
     ...(item.type==="drive"?[systemsFor(item.id).join(" / ")]:[]),
-    ...STAT_KEYS.filter(key=>item[key]).map(key=>`${STAT_NAMES[key]} ${["freq","critDamage"].includes(key)?item[key].toFixed(2):item[key]}${["crit","block"].includes(key)?"%":""}`),
+    ...STAT_KEYS.filter(key=>item[key]).map(key=>`${STAT_NAMES[key]} ${["freq","critDamage"].includes(key)?item[key].toFixed(2):decimal(item[key])}${["crit","block"].includes(key)?"%":""}`),
     ...(item.capacity===undefined?[]:[`容量 ${item.capacity}`]),
     ...(item.endless?["エンドレスモード"]:[]),
-    ...(item.skill?[`${SKILLS[item.skill].name} / ${item.cooldown}秒`]:[])
+    ...(item.skill?[`${SKILLS[item.skill].name} / ${decimal(item.cooldown)}秒`]:[])
   ].join("  ·  ");
 }
 
@@ -244,7 +244,7 @@ const SKILLS = {
 const WEAPONS = {
   pulse:{name:"パルス弾",icon:"◆",color:"#65f9de",period:.72,mult:1.43,desc:"近くの敵に高速のパケットを発射"},
   arc:{name:"アーク回線",icon:"ϟ",color:"#a395ff",period:1.13,mult:1.72,desc:"近くの敵へ連鎖する電撃"},
-  firewall:{name:"ファイアウォール",icon:"⬡",color:"#ff896d",period:1.80,mult:1.52,desc:"ﾋﾞｯﾄﾁｬﾝの周囲を範囲攻撃"},
+  firewall:{name:"ファイアウォール",icon:"⬡",color:"#ff896d",period:1.80,mult:1.52,desc:"プレイヤーの周囲を範囲攻撃"},
   disk:{name:"ディスクブレード",icon:"◉",color:"#ff96ca",period:1.10,mult:1.54,desc:"当たった敵を貫通する回転ディスク"},
   proxy:{name:"プロキシドローン",icon:"✦",color:"#f8d77d",period:.82,mult:.95,desc:"周回しながらプレイヤーを援護"},
   beam:{name:"レイトレース",icon:"➜",color:"#78aaff",period:2.75,mult:2.65,desc:"長い直線に沿って敵を貫く"},
@@ -282,7 +282,7 @@ const CODEX={
   sun:"放射状の弾を重ね、狙い撃ちを混ぜる。隙間に移動して回避。",
   chrome:"予兆線に沿って転がるほか、着地点に円が出るヒップドロップを使う。",
   nullpo:"接近ダッシュの後に「ｶﾞｯ」と強いパンチを繰り出し、後退する。",
-  blue:"弾を撃ちながら、時間が経つほどプレイヤー周辺の視界を狭める。"
+  blue:"弾を撃ちながら、画面の端からノイズで視界を徐々に狭める。"
 };
 const BOSS_SCHEDULE=[{t:180,id:"sun"},{t:390,id:"chrome"},{t:600,id:"nullpo"},{t:780,id:"blue"}];
 const RUN_DURATION=900;
@@ -295,4 +295,15 @@ function criticalMultiplier(base,rate){
 }
 function blockAmount(base,rate){
   return base+Math.max(0,rate-100)/10;
+}
+
+function decimal(value){
+  return Number.isInteger(value)?String(value):value.toFixed(2);
+}
+// Compare the initial build only. Level-up bonuses never affect eligibility.
+function weakerBuild(stats){
+  const base=calculateBuild(STARTER).stats;
+  const keys=[...STAT_KEYS,"capacity"];
+  return !stats.skills.length && keys.every(k=>stats[k]<=base[k]+1e-8) &&
+    keys.some(k=>stats[k]<base[k]-1e-8);
 }

@@ -99,12 +99,13 @@ function basicAttack(r,target){
   const power=r.stats.atk*(1+.155*(n-1));
   const color=base.color;
   const modifiers=basicModifiers(r);
+  if(r.record.attacks!==null) r.record.attacks++;
   w.left=base.period/modifiers.freq;
   // Normalize XP by the OS's original period so faster hardware still matters.
   const xpPerSecond=1.35+2*Math.min(1,r.time/RUN_DURATION);
   const gained=Math.round(base.period*xpPerSecond*modifiers.xp*10)/10;
   r.xp=Math.round((r.xp+gained)*10)/10;
-  effect(r,"damage",p.x,p.y-38,{text:"+"+gained+" XP",color:"#92c8ff",life:.54});
+  effect(r,"damage",p.x,p.y-38,{text:"+"+decimal(gained)+" XP",color:"#92c8ff",life:.54});
   switch(w.id){
     case "restrictedRTOS":
       for(let i=0;i<n;i++) rayDamage(r,p,angle+i*TAU/n,84+n*6,3,power*2.1,color,Math.min(1.21,Math.PI/n));

@@ -4,7 +4,32 @@ const $=id=>document.getElementById(id);
 const dialog=$("modal"),canvas=$("arena"),field=$("field");
 const reduced=matchMedia("(prefers-reduced-motion: reduce)");
 const PROFILE_KEY="bit-reboot-survivors-profile-1";
-const blankProfile=()=>({credits:90,best:0,clears:0,runs:0,sound:false,difficulty:"standard",build:structuredClone(STARTER),
+const freshProgress=()=>({byte:0,proxy:null,packets:0,capacity:0,legacy:0,bugs:0,blue:0,wall:0});
+function unlocked(p){
+  const a=p.progress;
+  return [true,a.byte>=8,a.bugs>=65536,a.blue && a.wall>=300,!!a.blue,
+    a.proxy!==null && a.proxy<=16,a.legacy>=256,p.clears>=32,a.capacity>=128,a.packets>=64];
+}
+function updateProgress(r){
+  const before=unlocked(profile),a=profile.progress,m=r.record;
+  if(r.time+1e-8>=60 && !m.counted){a.byte++;m.counted=true;}
+  // Flush deltas alongside the checkpoint so resuming never awards them twice.
+  for(const key of ["bugs","packets","legacy"]){a[key]+=m[key];m[key]=0;}
+  if(m.blue) a.blue=1;
+  if(m.wall>0) a.wall=Math.max(a.wall,Math.min(300,m.wall+1e-8));
+  a.capacity=Math.max(a.capacity,usedCapacity(r));
+  if(r.state==="win" && !r.endless){
+    profile.clears++;
+    if(m.attacks!==null) a.proxy=Math.min(a.proxy??Infinity,m.attacks);
+  }
+  const after=unlocked(profile);
+  const names=operators.names.filter((_,i)=>after[i]&&!before[i]);
+  if(names.length){
+    (m.unlocked??=[]).push(...names);
+    if(r.state==="play") notice(r,"キャラクター解放",names.join("・"));
+  }
+}
+const blankProfile=()=>({character:0,progress:freshProgress(),credits:90,best:0,clears:0,runs:0,sound:false,difficulty:"standard",build:structuredClone(STARTER),
   owned:{board:{"スマホ用":1},cpu:{"inter 8008":1},ram:{D0:1},drive:{"CD-ROM":1},pcie:{}}});
 function loadProfile(){
   const profile=blankProfile();
@@ -16,6 +41,17 @@ function loadProfile(){
     }
     for(const name of ["best","clears","runs"]){
       if(Number.isSafeInteger(raw[name]) && raw[name]>=0) profile[name]=raw[name];
+    }
+    if(!raw.progress && profile.best>=60) profile.progress.byte=Math.max(1,profile.clears);
+    for(const key of Object.keys(profile.progress)){
+      const n=raw.progress?.[key];
+      if(Number.isFinite(n)&&n>=0) profile.progress[key]=n;
+    }
+    if(Number.isInteger(raw.character) && unlocked(profile)[raw.character]) profile.character=raw.character;
+    for(const [oldId,newId] of [["京","兆"],["富岳","山岳"]]){
+      const cpu=raw.owned?.cpu;
+      if(cpu?.[oldId]) cpu[newId]=(cpu[newId]||0)+cpu[oldId];
+      if(Array.isArray(raw.build?.cpu)) raw.build.cpu=raw.build.cpu.map(id=>id===oldId?newId:id);
     }
     try { profile.checkpoint=restoreRun(raw.checkpoint)?raw.checkpoint:null; } catch {}
     profile.sound=raw.sound===true;
@@ -72,6 +108,7 @@ function saveProfile(){
 }
 function saveRun(){
   if(!run || !["play","level","box"].includes(run.state)) return;
+  updateProgress(run);
   profile.checkpoint=snapshotRun(run);
   saveProfile();
   lastCheckpoint=run.time;
@@ -93,7 +130,7 @@ function renderSound(){
 }
 function showScreen(target){
   screen=target;
-  for(const id of ["home","workshop","collection","battle"]) $(id).hidden=id!==target;
+  for(const id of ["home","workshop","collection","characters","battle"]) $(id).hidden=id!==target;
   $("pause").hidden=target!=="battle";
   $("brand").disabled=target==="battle";
   if(target==="home") renderHome();
@@ -101,10 +138,12 @@ function showScreen(target){
   if(target==="battle") resizeArena();
 }
 function renderHome(){
+  $("operator-name").textContent=operators.names[profile.character];
+  $("cover").setAttribute("aria-label",operators.names[profile.character]);
   const {stats,valid,board}=calculateBuild(profile.build);
   const os=profile.checkpoint?.basic?.id || bootOS(profile.build);
   $("basic-info").textContent=os?os+"  /  "+SYSTEMS[os].name+"　"+SYSTEMS[os].desc:"起動ドライブを装備してください";
-  const values=[[CATEGORIES.board,board.id],["CPU",profile.build.cpu.filter(Boolean).join(" / ")||"—"],["アイテム容量",String(stats.capacity)],["モード",stats.endless?"エンドレス":"15分"]];
+  const values=[[CATEGORIES.board,board.id],["CPU",profile.build.cpu.filter(Boolean).join(" / ")||"—"],["アイテム容量",String(stats.capacity)],["モード",stats.endless?"エンドレスモード":"通常モード（15分）"]];
   $("loadout-summary").replaceChildren(...values.map(([label,value])=>{
     const el=node("span");el.append(node("small",label),node("b",value));return el;
   }));
@@ -175,11 +214,11 @@ function renderWorkshop(){
   $("fittings").replaceChildren(...groups);
   const invalid=STAT_KEYS.filter(key=>stats[key]<=0);
   $("build-status").classList.toggle("invalid",!valid);
-  $("build-status").textContent=valid?`起動可能 · アイテム容量 ${stats.capacity} · ${stats.endless?"エンドレス":"15分"}`:
+  $("build-status").textContent=valid?`起動可能 · アイテム容量 ${stats.capacity} · ${stats.endless?"エンドレスモード":"通常モード（15分）"}`:
     "起動不可 · "+invalid.map(key=>STAT_NAMES[key]).join("、")+" が0";
   $("build-stats").replaceChildren(...STAT_KEYS.map(key=>{
     const el=node("div");
-    const value=["freq","critDamage"].includes(key)?stats[key].toFixed(2)+"×":["crit","block"].includes(key)?stats[key].toFixed(1)+"%":stats[key].toFixed(key==="hp"?0:1);
+    const value=["freq","critDamage"].includes(key)?stats[key].toFixed(2)+"×":["crit","block"].includes(key)?decimal(stats[key])+"%":decimal(stats[key]);
     el.append(node("small",STAT_NAMES[key]),node("b",value));return el;
   }));
   renderShop();
@@ -262,8 +301,8 @@ function showGuide(){
   const list=node("div",undefined,"guide-list");
   const entries=[
     ["操作",["PC：WASDで移動、← →で照準を回転、Spaceで照準方向に攻撃。マウスクリックで狙った方向に攻撃。強化は ↑ ↓ で選び、Enter で獲得。PCIeスキルは数字キー 1–6、一時停止は Esc。", "スマホ：ドラッグで移動。左右の矢印で照準を回転、中央の基本攻撃ボタンでその方向に攻撃。PCIeスキルは画面下のボタン。縦横どちらでもプレイできます。"]],
-    ["ビルドとパラメータ",["攻撃力に武器の倍率が掛かります。基本攻撃強化アイテムで基本攻撃の頻度や獲得経験値を増やせます。", "クリティカル率100%超過分は1%につき倍率 +0.01。防御率100%超過分は1%につき防御力 +0.1。", "HPはヘルスポイント。ホームページではありません。防御に成功すると防御力分のダメージを軽減します。"]],
-    ["ハードウェアと難易度",["クレジットで買ったパーツは敗北しても残ります。メモリ容量の範囲内でアイテムを装備できます。更新でサイズが変わることがあり、容量を超える候補は出ません。基本武器は容量を消費しません。電源ポートを付けるとエンドレスになります。", "スタンダードでは3:00、6:30、10:00、13:00にボスが出現。アシストは被ダメージと出現密度を抑え、ボスへの与ダメージを上げます。", "敵の強さはスポーン時に固定され、試合開始時は ×1.00 です。"]],
+    ["ビルドとパラメータ",["攻撃力に武器の倍率が掛かります。基本攻撃強化アイテムで基本攻撃の頻度や獲得経験値を増やせます。", "クリティカル率100%超過分は1%につき倍率 +0.01。防御率100%超過分は1%につき防御力 +0.10。", "HPはヘルスポイント。ホームページではありません。防御に成功すると防御力分のダメージを軽減します。"]],
+    ["ハードウェアと難易度",["クレジットで買ったパーツは敗北しても残ります。アイテム容量の範囲内でアイテムを装備できます。更新でサイズが変わることがあり、容量を超える候補は出ません。基本武器は容量を消費しません。電源ポートを付けるとエンドレスになります。", "スタンダードでは3:00、6:30、10:00、13:00にボスが出現。アシストは被ダメージと出現密度を抑え、ボスへの与ダメージを上げます。", "敵の強さはスポーン時に固定され、試合開始時は ×1.00 です。"]],
     ["クレジット",["16体撃破ごとに1 CR、28秒生存ごとに1 CR。ボス撃破で10 CR、クリアで115 CR。拾った通貨とマイニング分も終了時に精算します。"]],
   ];
   for(const [summary,lines] of entries){
@@ -291,15 +330,15 @@ function showReward(){
   status.append(...content.children);
   const portrait=node("canvas");
   portrait.width=76;
-  portrait.height=90;
-  bitDraw(portrait.getContext("2d"),38,85,1,{scale:2,idleBounce:false});
-  status.append(portrait,node("b","ﾋﾞｯﾄﾁｬﾝ"));
+  portrait.height=100;
+  bitDraw(portrait.getContext("2d"),38,94,1,{scale:2,idleBounce:false});
+  status.append(portrait,node("b",operators.names[profile.character]));
   const stats=run.stats;
   const modifiers=basicModifiers(run);
   const readings=[
-    ["HP",Math.ceil(run.hero.hp)+"/"+stats.hp],["攻撃力",stats.atk.toFixed(1)],
-    ["移動速度",Math.round(stats.speed)],["会心率",stats.crit.toFixed(1)+"%"],
-    ["回収範囲",Math.round(stats.range)],["基本頻度","×"+modifiers.freq.toFixed(2)],["攻撃XP","×"+modifiers.xp.toFixed(2)],
+    ["HP",Math.ceil(run.hero.hp)+"/"+stats.hp],["攻撃力",decimal(stats.atk)],
+    ["移動速度",decimal(stats.speed)],["クリティカル率",decimal(stats.crit)+"%"],
+    ["回収範囲",decimal(stats.range)],["基本頻度","×"+modifiers.freq.toFixed(2)],["攻撃XP","×"+modifiers.xp.toFixed(2)],
     ["使用容量",usedCapacity(run)+"/"+stats.capacity]
   ];
   for(const [label,value] of readings){
@@ -378,6 +417,11 @@ function pauseRun(){
   if(!run || run.state!=="play" || screen!=="battle") return;
   paused=true;saveRun();
   const content=modal("一時停止","GAME PAUSED","pause");
+  const m=run.record;
+  const info=["使用容量 "+usedCapacity(run)+" / "+run.stats.capacity];
+  if(m.attacks!==null) info.unshift("基本攻撃 "+num(m.attacks)+"回");
+  if(profile.progress.blue && !unlocked(profile)[3]) info.push("ﾃﾞﾊﾞｯｸﾞﾁｬﾝの進捗 "+Math.min(100,Math.floor((m.wall+1e-8)/3))+"%");
+  copy(content,info.join("　・　"));
   controls(content,["再開",()=>{paused=false;closeDialog();},"primary"],["保存してホーム",returnHome],["ダイブを終了",confirmEnd]);
 }
 function confirmEnd(){
@@ -393,7 +437,7 @@ function finishRun(){
   const won=run.state==="win",reward=settle(run);
   profile.credits+=reward;
   profile.best=Math.max(profile.best,Math.floor(run.time+.01));
-  if(won) profile.clears++;
+  updateProgress(run);
   profile.checkpoint=null;
   saveProfile();renderHud();
   const content=modal(won?"システム再起動完了":run.state==="abandoned"?"ダイブ終了":"接続が途切れました",won?"SYSTEM REBOOTED":"RUN SUMMARY","result");
@@ -402,6 +446,7 @@ function finishRun(){
     const cell=node("div");cell.append(node("small",label),node("b",value));grid.append(cell);
   }
   content.append(grid);
+  if(run.record.unlocked?.length) copy(content,"キャラクター解放　"+run.record.unlocked.join("・"));
   controls(content,["再ダイブ",startRun,"primary"],["ホーム",returnHome]);
   chirp(won?820:142,.27);
 }
@@ -417,6 +462,11 @@ function showItem(w){
   copy(content,item.passive?moduleDescription(w.id,w.level):item.desc);
   copy(content,"サイズ "+itemSize(w.id,w.level)+"　使用容量 "+usedCapacity(run)+" / "+run.stats.capacity);
   if(ITEM_SIZES[w.id]) copy(content,"Ver.1〜Ver.6　"+ITEM_SIZES[w.id].join(" → "));
+  const m=run.record;
+  const info=["使用容量 "+usedCapacity(run)+" / "+run.stats.capacity];
+  if(m.attacks!==null) info.unshift("基本攻撃 "+num(m.attacks)+"回");
+  if(profile.progress.blue && !unlocked(profile)[3]) info.push("ﾃﾞﾊﾞｯｸﾞﾁｬﾝの進捗 "+Math.min(100,Math.floor((m.wall+1e-8)/3))+"%");
+  copy(content,info.join("　・　"));
   controls(content,["再開",()=>{paused=false;closeDialog();},"primary"]);
 }
 function renderInventory(){
@@ -441,7 +491,7 @@ function renderHud(){
   $("hp-bar").classList.toggle("danger",hero.hp/stats.hp<.28);
   const basic=run.basic,base=SYSTEMS[basic.id];
   const action=$("basic");
-  action.textContent=base.icon+" "+base.name+" "+(basic.left>0?basic.left.toFixed(1)+"s":"基本攻撃");
+  action.textContent=base.icon+" "+base.name+" "+(basic.left>0?basic.left.toFixed(2)+"s":"基本攻撃");
   action.title=basic.id+" Ver."+basic.level+" ・ "+basicDetail(basic.id,basic.level);
   action.style.setProperty("--ready",100*Math.max(0,1-basic.left*basicModifiers(run).freq/base.period)+"%");
   action.setAttribute("aria-disabled",String(basic.left>0));
@@ -546,8 +596,8 @@ function catalogCard(id){
     card.append(portrait,title,node("p",CODEX[id]));
   }else{
     title.prepend(node("span",item.icon));
-    const meta=item.passive?["常時発動","Ver.1"]:[basic?id:"自動",item.period+"秒"];
-    if(item.mult) meta.push("攻撃力 ×"+item.mult);
+    const meta=item.passive?["常時発動","Ver.1"]:[basic?id:"自動",decimal(item.period)+"秒"];
+    if(item.mult) meta.push("攻撃力 ×"+decimal(item.mult));
     card.append(title,node("small",meta.join(" ・ ")),node("p",item.desc));
     if(!basic){
       if(item.passive) card.append(node("p","Ver.6　"+moduleDescription(id,6)));
@@ -598,6 +648,51 @@ $("open-collection").onclick=()=>{
 $("collection-back").onclick=()=>showScreen("home");
 $("part-search").oninput=renderParts;
 $("part-order").onchange=renderParts;
+const characterOrder=[0,1,5,7,9,8,6,2,4,3];
+function renderCharacters(){
+  const a=profile.progress,open=unlocked(profile),saved=profile.checkpoint;
+  const best=a.proxy===null?"クリア時の記録なし":"最少 "+num(a.proxy)+"回";
+  const active=saved&&!saved.endless&&saved.record?.attacks!=null?"　中断中 "+num(saved.record.attacks)+"回":"";
+  const build=calculateBuild(profile.build);
+  const weak=build.valid && weakerBuild(build.stats);
+  const entries=[
+    ["最初から使用できます。",1,1,"初期キャラクター"],
+    ["1分以上生存したプレイを累計8回達成する。",a.byte,8],
+    ["バグ系の敵を累計65,536体撃破する。",a.bugs,65536],
+    a.blue?["1プレイ中に壁に向かって走り続ける。触れるだけでは進みません。",Math.floor(a.wall/3),100,"最高進捗 "+Math.floor(a.wall/3)+"%"]:["ﾌﾞﾙｽｸﾁｬﾝの解放後に条件を表示します。",0,1,"？？？"],
+    ["ブルースクリーンを撃破する。",a.blue,1],
+    ["基本攻撃16回以内で通常モードをクリアする。",open[5]?1:0,1,best+active],
+    ["初期構成より弱いハードウェアで累計256体撃破する。",a.legacy,256,null,weak?"現在の構成は対象です":"現在の構成は対象外です"],
+    ["通常モードを累計32回クリアする。",profile.clears,32],
+    ["装備中のアイテムの合計サイズを128以上にする。",a.capacity,128,"最大 "+num(a.capacity)+" / 128"],
+    ["「パケット集中」を累計64回生き延びる。クリアは不要。",a.packets,64]
+  ];
+  $("operator-count").textContent="解放済み "+open.filter(Boolean).length+" / 10";
+  $("operators").replaceChildren(...characterOrder.map(i=>{
+    const selected=i===profile.character,[condition,value,max,label,hint]=entries[i];
+    const card=node("article",undefined,"operator");
+    card.style.setProperty("--accent",operators.colors[i]);
+    card.classList.toggle("chosen",selected);
+    const portrait=node("canvas");portrait.width=120;portrait.height=108;
+    portrait.setAttribute("aria-hidden","true");
+    bitDraw(portrait.getContext("2d"),60,97,0,{scale:2,idleBounce:false},i);
+    const title=node("h2",operators.names[i]);
+    const meter=node("progress");meter.max=max;meter.value=value;
+    meter.setAttribute("aria-label",operators.names[i]+"の解放進捗");
+    const action=button(selected?"✓ 選択中":open[i]?"選択する":"未解放",()=>{
+      if(!open[i]) return;
+      profile.character=i;saveProfile();renderCharacters();
+      $("character-"+i).focus({preventScroll:true});
+    },selected?"primary":"secondary");
+    action.id="character-"+i;action.disabled=!open[i];action.setAttribute("aria-pressed",String(selected));
+    card.append(portrait,title,node("p",condition));
+    if(hint) card.append(node("small",hint));
+    card.append(node("b",label??num(value)+" / "+num(max)),meter,action);
+    return card;
+  }));
+}
+$("open-characters").onclick=()=>{renderCharacters();showScreen("characters");window.scrollTo(0,0);};
+$("characters-back").onclick=()=>showScreen("home");
 $("setup").onclick=()=>showScreen("workshop");
 $("back").onclick=()=>showScreen("home");
 $("brand").onclick=()=>showScreen("home");

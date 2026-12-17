@@ -147,13 +147,7 @@ const spriteBank=new Map();
 function getSprite(id){
   if(spriteBank.has(id)) return spriteBank.get(id);
   let sprite;
-  if(id==="bit-head") sprite=pixelSprite(BIT_HEAD,CHIP_COLORS);
-  else if(id==="bit-left") sprite=pixelSprite(BIT_LEFT,CHIP_COLORS);
-  else if(id==="bit-right") sprite=pixelSprite(BIT_RIGHT,CHIP_COLORS);
-  else if(id==="bit-turn") sprite=pixelSprite(BIT_TURN,CHIP_COLORS);
-  else if(id==="bit-body") sprite=pixelSprite(BIT_BODY,CHIP_COLORS);
-  else if(id==="bit-shoe") sprite=pixelSprite(BIT_SHOE,CHIP_COLORS);
-  else if(id==="gallium") sprite=pixelSprite(REX,PALETTES.dino);
+  if(id==="gallium") sprite=pixelSprite(REX,PALETTES.dino);
   else if(id==="nyan") sprite=pixelSprite(CAT,PALETTES.cat);
   else{
     const rainbow=["#ffa0da","#ffb36e","#e4ef80","#99efad","#81dbff","#b2a0ff"];
@@ -172,7 +166,67 @@ function strokeRing(ctx,x,y,r,color,width=1){
   ctx.strokeStyle=color;ctx.lineWidth=width;
   ctx.beginPath();ctx.arc(Math.round(x),Math.round(y),r,0,TAU);ctx.stroke();
 }
-function bitDraw(ctx,x,y,t,{scale=1,face=0,moving=false,hit=false,idleBounce=true}={}){
+const operators=(()=>{
+const roster=[
+['ﾋﾞｯﾄﾁｬﾝ','BIT','白黒のボブと黒いフリル。比較用のオリジナル。','9de5e4'],
+['ﾊﾞｲﾄﾁｬﾝ','BYTE','白いレースのボンネットに、記憶を束ねる青いリボン。','98dfff','634b76 aeb4da e1e8ff ffffff 84649d fff0db c7b4dc 4788d8'],
+['ﾊﾞｸﾞﾁｬﾝ','BUG','欠けたツインテールと紫のドレス。ノイズが時々走る。','ff75cc','210e3a 431368 8937b7 d576fa 632697 e2baff b877ee 20ffdc'],
+['ﾃﾞﾊﾞｯｸﾞﾁｬﾝ','DEBUG','緑の解析メガネと白衣。片手には虫探しのルーペ。','61ffb5','112d39 307269 d2e8de ffffff 145965 a1f8d4 4abbb8 16cc96'],
+['ﾌﾞﾙｽｸﾁｬﾝ','BSOD','青いロングヘア。エラーを知らせる顔文字と停止標識。','6ecbff','0b155c 112dc5 1c50ed 439fff 2348c7 72dafa 4787ed ffffff'],
+['ﾌﾟﾛｷｼﾁｬﾝ','PROXY','深いフードの下から覗く銀髪と、透けるマント。','8ce8ec','101535 222953 395886 65abbf 568297 cefaff 86b5cc 42f1e0'],
+['ﾚｶﾞｼｰﾁｬﾝ','LEGACY','セピア色の粗いドット。ベレー帽にフロッピーのバッジ。','f6cc8b','382433 684332 98623f d49e5f 78462d f9d891 c99457 ffd997'],
+['ﾙｰﾄﾁｬﾝ','ROOT','金の王冠、赤いマントと管理者の鍵。','ff727e','260f2a 4d122e a4163e ec4354 31152b fdd7bd cea090 ffc35b'],
+['ｷｭｰﾋﾞｯﾄﾁｬﾝ','QUBIT','水色と桃色の二重軌道。ふたつの光が交差する。','e9a1ff','2c1857 582799 9359df ebc1ff f384cf 84f8ff 36b9ef 6effff'],
+['ﾊﾟｹｯﾄﾁｬﾝ','PACKET','封筒のついた配達帽とメッセンジャーバッグ。','ffb054','3a2134 823931 e66029 ffa93b 934337 ffd787 ef995d fff2bd']
+];
+const bank=new Map();let id=0,c;
+function palette(i){
+const a={...CHIP_COLORS,A:'#'+roster[i][3],G:'#ffca58',B:'#fff1a6',R:'#eb395d',C:'#37f6ed'};
+if(i){roster[i][4].split(' ').forEach((v,j)=>a['xdmlkwst'[j]]='#'+v);a.u=a.t;a.g=a.d;a.e=a.x}
+if(i===6)Object.assign(a,{W:'#fff0bc',u:'#ffb34b',f:'#ffe1ae',p:a.l,r:a.m});
+return a}
+function getSprite(key){
+const uid=id+key;if(bank.has(uid))return bank.get(uid);
+const rows={'bit-left':BIT_LEFT,'bit-head':BIT_HEAD,'bit-right':BIT_RIGHT,'bit-body':BIT_BODY,'bit-turn':BIT_TURN,'bit-shoe':BIT_SHOE}[key];
+const sp=pixelSprite(rows,c);bank.set(uid,sp);return sp}
+function art(ctx,x,y,pattern){
+pattern.split('/').forEach((r,j)=>[...r].forEach((k,i)=>{if(c[k])paint(ctx,x+i,y+j,1,1,c[k])}))}
+function extra(ctx,t,layer,face){
+const a=(x,y,s)=>art(ctx,x,y,s),r=(x,y,w,h,k)=>paint(ctx,x,y,w,h,c[k]),s=Math.round(Math.sin(t*4)),eye=face*3;
+const pair=fn=>{for(let j of [-1,1]){ctx.save();ctx.scale(j,1);fn();ctx.restore()}};
+if(layer===0){
+if(id===1)pair(()=>a(6,0,'..xxx/.xlllx/xllmllx/xlmlllx/.xllmlx/..xlmlxx/...xllmlx/....xlmlx/.....xlx'));
+if(id===2)pair(()=>a(9,4+s,'..xx/.xAlxx/xAAmmlx/xmdmmlmx/.xdmmmlx/.xdmmmlx/..xdmmx/..xdmmx/..xdmlmx/..xmmmlx/.xmmx.xlx/xlmxx..xx/xmx/x'));
+if(id===4)pair(()=>a(2,12,'xxxxxxxxxx/xkkklkkkmx/xkkklkkkmx/xkkklkkkmmx/xkkklkkkkmx/xkkklkkkkmx/xkkklkkkkmmx/xkkklkkkkkmx/xkkklkkkkkmx/xkkklkkkkkmx/xkkllkkkkkmx/xkkllkkkkkmx/xkllkkkkkkmmx/xklkkkmmkkkmx/xllkkkmxkkmmx/xlkkmmx.xmmx/xkkmmx...xx/xxxx'));
+if(id===5||id===7){ctx.save();ctx.globalAlpha=id===5?.56:1;for(let j=0;j<20;j++){let w=9+Math.floor(j*.45);r(-w,14+j,2*w,1,'x');r(1-w,14+j,2*w-2,1,j===19?id===5?'C':'G':j%6===0?'m':'d')}ctx.restore()}
+if(id===5)for(let j=0;j<24;j++){let w=Math.min(14,3+Math.floor((j+1)*.92));r(-w,j-5,w*2,1,'x');r(1-w,j-5,w*2-2,1,'m')}
+if(id===8)for(let q of [-1,1])for(let j=80;j<160;j++){const v=j*Math.PI/80;r(17*Math.cos(v),1+4*Math.sin(v)+q*5*Math.cos(v),1,1,q===1?'C':'A')}
+if(id===8)pair(()=>a(8,4+s,'....C/...CtC/..CttC/.CttC/CttC/.CC'));
+if(id===9){a(-15,19,'..xxxxxxxxx/.xGGGGmGGGx/xGGGGGmGGGx/xlllllmlllx/xlllllmlllx/xlllllmlllx/xmmmmmGmmmx/xmmmmmGmmmx/xxxxxxxxxxx');a(-22,15+s,'AAAAAA/..WWWWWWWW/....AAA')}
+}
+if(layer===1){
+if(id===1){a(-5,22,'ttt....ttt/tggttttggt/tttgtwgttt/..tggggt../.ttg..gtt.');r(-9,31,18,1,'W')}
+if(id===2){a(-11,25,'AAA/.A/.A...C/AA..CCC/.....C');r(5,31,10,1,'C');r(8,33,5,1,'A')}
+if(id===3){pair(()=>a(0,22,'xWWWl/xWWl/xWl/xllmmml/xllWWWl/xllWWWl/xllmmml/xllllll/xlllllll/xlllllll/xxxxxxxx'));a(8,16,'......xxx/.....xAAAx/....xAWssAx/....xAsssAx/....xAsssAx/.....xAAAx/....xdxxx/...xdx/..xdx/.xfx')}
+if(id===4){r(-8,24,16,8,'d');a(-5,25,'W...W../...W.../W..W.../...W.../....W..');a(1,27,'WWWWW/...W./..W../.W.../WWWWW')}
+if(id===5)a(-6,21,'llmmmttmmmll/.llmmtCmmll/..llmCCmll/...llmmll/....llll/.....ll');
+if(id===6)a(-5,23,'dd..GG..dd/ddddGGdddd/dd..dd..dd/....dd/....GG/....dd/....GG');
+if(id===7){a(-4,22,'GmmGRGmmG/.GmRWRmG/..GmRmG/...GGG/....G');r(-9,31,18,1,'G');a(12,13,'...GGG/..GBBBG/.GBG.GBG/.GBG.GBG/..GBBBG/...GGG/....G/....G/....GGG/....G/....GG/....G')}
+if(id===8){pair(()=>a(4,23+s,'..t/..tt/.tAlt/.tAllt/tAllllt/tAlllllt/.tAlllllt/..tttttttt'));a(-2,22,'..W/.WtW/WtttW/.WtW/..W')}
+if(id===9){for(let j=0;j<10;j++)r(5-j,21+j,3,1,'x');a(-11,27,'xxxxxxxxxxx/xlllllllllx/xGGGGGGGGGx/xmmmGBGmmmx/xmmmGGGmmmx/xmmmmmmmmmx/xxxxxxxxxxx')}
+}
+if(layer===2){
+if(id===1){a(4,3,'xxx....xxx/xllxx.xllx/xltgtxtglx/xlltgtgllx/xxxgtgtxxx/..xgtgtx/.xgtxxgtx');a(-13,6,'..W/.WWW/WWGWW/.WWW/..W')}
+if(id===2){a(-10,3,'AA..AA/.AAAA/..AA/.AAAA/AA..AA');a(6,0,'C.C.C/.CCC/..C');if(t%2.3<.24){r(-15,11,16,1,'C');r(4,17,12,1,'A');r(7,19,6,1,'m')}a(14,19+s,'AA/AA/...C')}
+if(id===3){a(4,1,'..xx/..Ax/..Ax/xxAAxx/xAAAAx/xxAAxx/..Ax/..xx');a(eye-8,13,'AAAAAAA..AAAAAAA/AW....AAAAW....A/A.W...A..A.W...A/A.....A..A.....A/.AAAAA....AAAAA')}
+if(id===4){a(5,0,'..xxxxx/.xRRRRRx/xRWWRWWRx/xRRWWWRRx/xRRRWRRRx/xRRWWWRRx/xRWWRWWRx/.xRRRRRx/..xxxxx');r(-11,8,9,1,'W')}
+if(id===5){for(let j=0;j<10;j++){let w=Math.min(13,4+j);r(-w,j-3,w*2,1,j===9?'C':'d')}pair(()=>a(10,6,'tmdx/tmdx/tmdx/tmdx/tmdx/tmdx/tmdx/tmdx/tmdx/tmdx/tmdx/tmdx/tmdx/tmdx/tmdx'));a(-3,-3,'...C/..CtC/.CtWtC/CtWWwtC/.CtWtC/..CtC/...C')}
+if(id===6){r(-8,-1,15,7,'d');r(-11,1,21,5,'d');r(-12,3,24,4,'d');r(-11,6,21,2,'m');r(-8,0,9,1,'l');a(4,1,'xxxxxxx/xBdddBx/xBdddBx/xdddddx/xBBBBBx/xBdddBx/xxxxxxx')}
+if(id===7)a(-7,-7,'......GG....../.G...GBBG...G./GBG..GRRG..GBG/.GGGGRRRRGGGG./.GBGGGRRGGGBG./..GBBBBBBBBG../..GGGRRRRGGG../..GBBBBBBBBG..');
+if(id===8){for(let q of [-1,1])for(let j=0;j<160;j++){const v=j*Math.PI/80;if(Math.sin(v)<0&&Math.abs(Math.cos(v))<.61)continue;r(17*Math.cos(v),1+4*Math.sin(v)+q*5*Math.cos(v),1,1,q===1?'C':'A')}for(let q of [-1,1]){const v=t*2+q*.44+(q<0?Math.PI:0);a(Math.round(17*Math.cos(v))-2,Math.round(4*Math.sin(v)+q*5*Math.cos(v))-1,q>0?'..C/.CtC/CtWtC/.CtC/..C':'..A/.AlA/AlWlA/.AlA/..A')}}
+if(id===9){for(let j=0;j<10;j++){let w=Math.min(12,6+2*j);r(-w,j-3,w*2,1,'x');r(1-w,j-3,w*2-2,1,j<2?'l':'m')}r(-11+eye,6,22,2,'d');r(-10+eye,8,20,1,'x');a(eye-4,0,'xxxxxxxxx/xWxxxxxWx/xWmWWWmWx/xWWmmmWWx/xWWWWWWWx/xxxxxxxxx');a(-15,2,'WWW/..WWW/....WWW')}
+}}
+function drawSkin(ctx,x,y,t,{scale=1,face=0,moving=false,hit=false,idleBounce=true}={}){
   const head=getSprite(face<0?"bit-left":face>0?"bit-right":"bit-head");
   const body=getSprite(face?"bit-turn":"bit-body"),shoe=getSprite("bit-shoe");
   ctx.save();ctx.translate(Math.round(x),Math.round(y));ctx.scale(scale,scale);
@@ -181,6 +235,7 @@ function bitDraw(ctx,x,y,t,{scale=1,face=0,moving=false,hit=false,idleBounce=tru
   const step=moving?Math.round(Math.sin(t*17)*2):0;
   const bob=moving?Math.floor(Math.abs(step)/2):idleBounce?Math.round(Math.sin(t*4)*.65):0;
   ctx.imageSmoothingEnabled=false;
+  ctx.save();ctx.translate(0,-37-bob);extra(ctx,t,0,face);ctx.restore();
   ctx.save();
   if(face<0) ctx.scale(-1,1);
   for(const side of [-1,1]){
@@ -189,6 +244,7 @@ function bitDraw(ctx,x,y,t,{scale=1,face=0,moving=false,hit=false,idleBounce=tru
     ctx.restore();
   }
   ctx.drawImage(body,-12,-16-bob);
+  ctx.save();ctx.translate(0,-37-bob);extra(ctx,t,1,face);ctx.restore();
   ctx.restore();
   // The two head poses preserve the white and black sides of the bob.
   ctx.translate(face*(moving?2:1),-37-bob);
@@ -196,12 +252,32 @@ function bitDraw(ctx,x,y,t,{scale=1,face=0,moving=false,hit=false,idleBounce=tru
   if(idleBounce && t%4.6>4.46){
     const eyes=face<0?[[-9,3],[-4,5]]:face>0?[[-1,5],[6,3]]:[[-6,5],[1,5]];
     for(const [left,width] of eyes){
-      paint(ctx,left,14,width,4,CHIP_COLORS.f);
-      paint(ctx,left,16,width,1,CHIP_COLORS.x);
+      paint(ctx,left,14,width,4,c.f);
+      paint(ctx,left,16,width,1,c.x);
     }
   }
-  ctx.restore();
+extra(ctx,t,2,face);ctx.restore()}
+
+const colors=roster.map((_,i)=>palette(i));
+const coarse=document.createElement("canvas");
+coarse.width=coarse.height=48;
+const buffer=document.createElement("canvas");
+buffer.width=buffer.height=60;
+function draw(ctx,x,y,time,options={},index=profile.character){
+  id=index;c=colors[id];
+  if(id!==6) return drawSkin(ctx,x,y,time,options);
+  const src=buffer.getContext("2d"),low=coarse.getContext("2d"),scale=options.scale||1;
+  src.clearRect(0,0,60,60);
+  drawSkin(src,30,50,time,{...options,scale:1});
+  low.imageSmoothingEnabled=false;
+  low.clearRect(0,0,48,48);low.drawImage(buffer,0,0,48,48);
+  ctx.save();ctx.imageSmoothingEnabled=false;ctx.translate(Math.round(x),Math.round(y));ctx.scale(scale,scale);
+  ctx.drawImage(coarse,-30,-50,60,60);
+  ctx.drawImage(buffer,18,26,24,8,-12,-24,24,8);ctx.restore();
 }
+return {draw,names:roster.map(row=>row[0]),colors:colors.map(p=>p.A)};
+})();
+const bitDraw=operators.draw;
 function drawEnemy(ctx,e,time){
   const x=e.x,y=e.y,b=ENEMIES[e.type],bob=Math.round(Math.sin(e.age*13+e.id)*1.3);
   if(e.type==="ghost"){
@@ -452,14 +528,31 @@ function paintBattle(canvas,r,reduced=false){
     ctx.beginPath();ctx.moveTo(7,0);ctx.lineTo(-5,-6);ctx.lineTo(-5,6);ctx.fill();
     ctx.restore();
   }
-  const blue=r.enemies.find(e=>e.type==="blue");
+  const blue=r.enemies.find(e=>!e.dead && e.type==="blue");
   if(blue){
     ctx.setTransform(1,0,0,1,0,0);
     const lightX=p.x-camera.x+w/2,lightY=p.y-camera.y+h/2;
-    const radius=Math.max(58,Math.hypot(w,h)*.55-blue.age*(reduced?2.5:4.45));
-    const dark=ctx.createRadialGradient(lightX,lightY,radius*.5,lightX,lightY,radius);
-    dark.addColorStop(0,"#13216b00");dark.addColorStop(1,"#071335ec");
-    paint(ctx,0,0,w,h,dark);
+    // Quantized scan bands move independently of gameplay RNG.
+    const amount=Math.min(1,blue.age/85);
+    const outer=Math.hypot(Math.max(lightX,w-lightX),Math.max(lightY,h-lightY));
+    const radius=outer*(1-amount)+62*amount;
+    const frame=reduced?0:Math.floor(blue.age*6);
+    for(let y=0;y<h;y+=5){
+      const seed=(Math.imul(y+31,1973)^Math.imul(frame+7,9277))>>>0;
+      const noise=(seed%101)/100;
+      const band=radius+(noise-.5)*amount*(reduced?7:30);
+      const half=Math.sqrt(Math.max(0,band*band-(y+2-lightY)**2));
+      const left=Math.max(0,Math.round(lightX-half)),right=Math.min(w,Math.round(lightX+half));
+      for(const [x,len,edge] of [[0,left,left],[right,w-right,right]]){
+        if(len<=0) continue;
+        paint(ctx,x,y,len,5,noise>.87?"#102771fa":"#081543fc");
+        paint(ctx,x,y,len,1,"#486fff42");
+        if(half && !reduced && noise>.62){
+          const size=Math.min(len,2+seed%22);
+          paint(ctx,edge===left?edge-size:edge,y,size,2,noise>.91?"#b96dce":"#419ccd");
+        }
+      }
+    }
   }
 }
 function paintCover(canvas,t){

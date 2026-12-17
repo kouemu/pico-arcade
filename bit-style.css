@@ -258,3 +258,22 @@ progress::-moz-progress-bar{background:#8fe6a9}
   .battle-foot{padding-bottom:4px}
   #notice span{white-space:normal}
 }
+.hero-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%}
+.hero-actions button{padding-inline:4px;justify-content:center}
+#characters{max-width:1192px;margin:auto;padding:20px 14px}
+#characters>p{color:#b5c8d2;font-size:13px;line-height:1.7}
+#operators{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
+.operator{background:#15212d;border:1px solid var(--line);padding:12px;display:flex;flex-direction:column;min-width:0}
+.operator.chosen{border-color:var(--mint)}
+.operator canvas{width:120px;max-width:100%;align-self:center;image-rendering:pixelated;background:radial-gradient(color-mix(in srgb,var(--accent) 18%,transparent),transparent 70%)}
+.operator h2{color:var(--accent);font-size:21px;text-align:center;margin:4px 0}
+.operator p,.operator small{margin:3px 0;font-size:13px;line-height:1.5}
+.operator small{color:var(--amber)}
+.operator b{margin-top:auto;padding-top:10px;font-size:12px;color:var(--text)}
+.operator progress{width:100%;height:5px;margin:7px 0 12px;accent-color:var(--accent)}
+.operator button{justify-content:center}
+@media(max-width:1050px){#operators{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:680px){#operators{grid-template-columns:repeat(2,1fr);gap:6px}#characters{padding:12px 7px}.operator{padding:8px}.operator h2{font-size:18px}.operator p,.operator small{font-size:12px}.hero-actions button{font-size:12px}}
+
+.operator progress::-webkit-progress-value{background:var(--accent)}
+.operator progress::-moz-progress-bar{background:var(--accent)}

@@ -21,6 +21,7 @@ function createRun(build,{seed=Date.now(),guided=false}={}){
   const stats=calc.stats;
   if(!bootOS(build)) throw new Error("起動ドライブが必要です");
   const run={
+    record:{attacks:0,weak:weakerBuild(stats),wall:0,bugs:0,legacy:0,packets:0},
     random:seedRandom(seed),time:0,state:"play",creditVersion:2,guided,stats,
     hero:{x:0,y:0,hp:stats.hp,inv:0,shield:0,facing:1,angle:0,moving:false,hit:false},
     basic:basicItem(bootOS(build)),mines:[],weapons:[],skills:stats.skills.map(skill=>({...skill,left:0})),xp:0,level:1,pending:0,boxes:0,
@@ -142,6 +143,9 @@ function kill(r,e,withLoot=true){
   if(!withLoot) return;
   const b=ENEMIES[e.type];
   r.kills++;
+  if(r.record.weak) r.record.legacy++;
+  if(["green","yellow","red","silver","gold","rainbow"].includes(e.type)) r.record.bugs++;
+  if(e.type==="blue") r.record.blue=true;
   loot(r,"xp",e.x,e.y,b.xp*7/10);
   if(b.boss){
     r.bossKills++;
@@ -528,6 +532,9 @@ function stepRun(r,dt,input={x:0,y:0}){
   r.noticeLeft-=dt;
   const p=r.hero, length=Math.hypot(input.x,input.y);
   p.moving=length>.04;
+  // Count sustained outward input, never contact alone or movement along the wall.
+  if((Math.abs(p.x)===WORLD.w/2 && input.x*Math.sign(p.x)>.04) ||
+     (Math.abs(p.y)===WORLD.h/2 && input.y*Math.sign(p.y)>.04)) r.record.wall+=dt;
   if(p.moving){
     move(p,Math.atan2(input.y,input.x),r.stats.speed*Math.min(1,length),dt);
   }
@@ -543,6 +550,10 @@ function stepRun(r,dt,input={x:0,y:0}){
   r.enemies=r.enemies.filter(e=>!e.dead);
   r.effects=r.effects.filter(e=>(e.age+=dt)<e.life);
   if(r.state!=="play") return;
+  if(r.wave && r.wave>(r.record.completedWave||0) && r.time+1e-8>=(r.wave-1)*60+54){
+    r.record.completedWave=r.wave;
+    r.record.packets++;
+  }
   if(!r.endless && r.time>=RUN_DURATION){
     r.time=RUN_DURATION;r.state="win";return;
   }
@@ -572,7 +583,11 @@ function restoreRun(data){
   const options=data.options.map(opt=>opt.basic?basicOption(basic,data.state==="box"?2:1):opt.weapon && WEAPONS[opt.id] ? weaponOption(opt.id,opt.upgrade) : POWERUPS.find(up=>up.id===opt.id));
   if(options.some(option=>!option) || data.state!=="play" && !options.length) return null;
   const restored={
-    ...data,hero:{...data.hero,angle:data.hero.angle ?? (data.hero.facing===-1?Math.PI:0)},
+    ...data,
+    // Older saves cannot prove prior attack counts or the original hardware.
+    record:{attacks:null,weak:false,wall:0,bugs:0,legacy:0,packets:0,
+      completedWave:Math.floor((data.time+6)/60),...data.record},
+    hero:{...data.hero,angle:data.hero.angle ?? (data.hero.facing===-1?Math.PI:0)},
     options,basic,mines:data.mines||[],random:seedRandom(data.seed),
     effects:[],events:[],shots:data.shots.map(shot=>({...shot,used:new Set(shot.used)}))
   };

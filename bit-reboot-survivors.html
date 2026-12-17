@@ -30,6 +30,7 @@
       <div class="hero-actions">
         <button id="launch" class="primary"><span>ダイブ開始</span><span aria-hidden="true">↗</span></button>
         <button id="setup" class="secondary"><span aria-hidden="true">▤</span> ハードウェア</button>
+        <button id="open-characters" class="secondary"><span aria-hidden="true">♙</span> キャラクター</button>
         <button id="open-collection" class="secondary"><span aria-hidden="true">▦</span> コレクション</button>
       </div>
       <div class="mode-row">
@@ -37,7 +38,7 @@
         <select id="difficulty"><option value="standard">スタンダード</option><option value="guided">アシスト</option></select>
       </div>
     </div>
-    <div class="cover"><canvas id="cover" width="352" height="296" aria-label="白黒の髪と黒いドレスのﾋﾞｯﾄﾁｬﾝ"></canvas><div class="cover-caption"><span>OPERATOR</span><b>ﾋﾞｯﾄﾁｬﾝ</b></div></div>
+    <div class="cover"><canvas id="cover" width="352" height="296" aria-label="白黒の髪と黒いドレスのﾋﾞｯﾄﾁｬﾝ"></canvas><div class="cover-caption"><span>OPERATOR</span><b id="operator-name">ﾋﾞｯﾄﾁｬﾝ</b></div></div>
   </section>
   <div class="home-bottom">
     <section class="small-panel">
@@ -50,6 +51,12 @@
       <div class="record"><div><small>最高生存</small><b id="best">00:00</b></div><div><small>クリア</small><b id="clears">0</b></div><div><small>クレジット</small><b id="balance">0</b></div></div>
     </section>
   </div>
+</main>
+<main id="characters" hidden>
+  <div class="page-title"><div><div class="kicker" id="operator-count"></div><h1>キャラクター</h1></div><button id="characters-back" class="secondary">← 戻る</button></div>
+  <p>見た目だけが変わります。能力は全員共通です。通常モードは15分制で、どちらの難易度でも解放できます。</p>
+  <div id="operators"></div>
+  <p>ﾚｶﾞｼｰﾁｬﾝの対象は、開始時の全能力値とアイテム容量が初期構成以下で、少なくとも1項目が低く、追加スキルのない構成です。初期構成のCPUを「DT4」に交換すると達成を目指せます。</p>
 </main>
 <main id="collection" hidden>
   <div class="page-title"><h1>コレクション</h1><button id="collection-back" class="secondary">← 戻る</button></div>
