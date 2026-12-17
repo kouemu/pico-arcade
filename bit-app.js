@@ -190,10 +190,9 @@ function renderWorkshop(){
       select.value=fitted||"";
       select.addEventListener("change",()=>setPart(type,i,select.value));
       group.append(select);
-      if(type==="drive" && fitted){
+      if(type==="drive" && fitted && i===profile.build.drive.findIndex(Boolean)){
         const chooser=node("select");
-        const boot=i===profile.build.drive.findIndex(Boolean);
-        const label=node("label",boot?"起動OS ・ 基本武器":"保存OS");
+        const label=node("label","起動OS ・ 基本武器");
         chooser.id="os-"+i;
         label.htmlFor=chooser.id;
         const compatible=systemsFor(fitted);
@@ -302,7 +301,7 @@ function showGuide(){
   const entries=[
     ["操作",["PC：WASDで移動、← →で照準を回転、Spaceで照準方向に攻撃。マウスクリックで狙った方向に攻撃。強化は ↑ ↓ で選び、Enter で獲得。PCIeスキルは数字キー 1–6、一時停止は Esc。", "スマホ：ドラッグで移動。左右の矢印で照準を回転、中央の基本攻撃ボタンでその方向に攻撃。PCIeスキルは画面下のボタン。縦横どちらでもプレイできます。"]],
     ["ビルドとパラメータ",["攻撃力に武器の倍率が掛かります。基本攻撃強化アイテムで基本攻撃の頻度や獲得経験値を増やせます。", "クリティカル率100%超過分は1%につき倍率 +0.01。防御率100%超過分は1%につき防御力 +0.10。", "HPはヘルスポイント。ホームページではありません。防御に成功すると防御力分のダメージを軽減します。"]],
-    ["ハードウェアと難易度",["クレジットで買ったパーツは敗北しても残ります。アイテム容量の範囲内でアイテムを装備できます。更新でサイズが変わることがあり、容量を超える候補は出ません。基本武器は容量を消費しません。電源ポートを付けるとエンドレスになります。", "スタンダードでは3:00、6:30、10:00、13:00にボスが出現。アシストは被ダメージと出現密度を抑え、ボスへの与ダメージを上げます。", "敵の強さはスポーン時に固定され、試合開始時は ×1.00 です。"]],
+    ["ハードウェアと難易度",["クレジットで買ったパーツは敗北しても残ります。アイテム容量の範囲内でアイテムを装備できます。更新でサイズが変わることがあり、容量を超える候補は出ません。基本武器は容量を消費しません。開始・再開時に電源ポートを装着している場合のみエンドレスモードになります。外した状態で生存時間が15分以上なら、再開時にクリアとなります。", "スタンダードでは3:00、6:30、10:00、13:00にボスが出現。アシストは被ダメージと出現密度を抑え、ボスへの与ダメージを上げます。", "敵の強さはスポーン時に固定され、試合開始時は ×1.00 です。"]],
     ["クレジット",["16体撃破ごとに1 CR、28秒生存ごとに1 CR。ボス撃破で10 CR、クリアで115 CR。拾った通貨とマイニング分も終了時に精算します。"]],
   ];
   for(const [summary,lines] of entries){
@@ -313,12 +312,21 @@ function showGuide(){
 }
 function startRun(){
   const restored=restoreRun(profile.checkpoint);
-  if(!restored && !calculateBuild(profile.build).valid) return;
+  const build=calculateBuild(profile.build);
+  if(!restored && !build.valid) return;
   closeDialog();paused=false;clearInput();
   run=restored || createRun(profile.build,{guided:profile.difficulty==="guided"});
-  if(!restored) profile.runs++;
-  saveRun();
+  if(restored){
+    // Preserve earned stats, but the currently fitted power port controls the mode.
+    run.endless=run.stats.endless=build.stats.endless;
+  }else profile.runs++;
   showScreen("battle");renderInventory();renderHud();
+  if(reachedTimeLimit(run)){
+    run.state="win";
+    finishRun();
+    return;
+  }
+  saveRun();
   chirp(490,.16);
   if(run.state!=="play") showReward();
   else if(!restored) notice(run,SYSTEMS[run.basic.id].name,"← → で回転 ・ 中央ボタンか Space で攻撃");
@@ -615,7 +623,7 @@ function renderCollection(){
   catalogFilters($("filters"),["基本武器とOS","アイテム一覧","図鑑"],label=>{
     catalog.replaceChildren();
     if(label==="基本武器とOS"){
-      catalog.append(node("p","ハードウェア画面で、先頭の装着済みドライブの起動OSを選びます。基本武器は専用枠に装備され、レベルアップ時の更新で最大Ver.6まで強化できます。","modal-copy"));
+      catalog.append(node("p","ハードウェア画面で、装着済みの先頭ドライブだけ起動OSを選べます。基本武器は専用枠に装備され、レベルアップ時の更新で最大Ver.6まで強化できます。","modal-copy"));
     }
     const groups=label==="アイテム一覧"?ITEM_GROUPS:label==="基本武器とOS"?{"基本武器":Object.keys(SYSTEMS)}:{
       "通常":Object.keys(ENEMIES).filter(id=>!ENEMIES[id].rare && !ENEMIES[id].boss),
@@ -652,7 +660,7 @@ const characterOrder=[0,1,5,7,9,8,6,2,4,3];
 function renderCharacters(){
   const a=profile.progress,open=unlocked(profile),saved=profile.checkpoint;
   const best=a.proxy===null?"クリア時の記録なし":"最少 "+num(a.proxy)+"回";
-  const active=saved&&!saved.endless&&saved.record?.attacks!=null?"　中断中 "+num(saved.record.attacks)+"回":"";
+  const active=saved&&!calculateBuild(profile.build).stats.endless&&saved.record?.attacks!=null?"　中断中 "+num(saved.record.attacks)+"回":"";
   const build=calculateBuild(profile.build);
   const weak=build.valid && weakerBuild(build.stats);
   const entries=[

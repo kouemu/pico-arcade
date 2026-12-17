@@ -526,6 +526,9 @@ function useSkill(r,index){
   skill.left=skill.cooldown;r.events.push("skill");
   return true;
 }
+function reachedTimeLimit(r){
+  return !r.endless && r.time+1e-8>=RUN_DURATION;
+}
 function stepRun(r,dt,input={x:0,y:0}){
   if(r.state!=="play") return;
   r.time+=dt;
@@ -554,7 +557,7 @@ function stepRun(r,dt,input={x:0,y:0}){
     r.record.completedWave=r.wave;
     r.record.packets++;
   }
-  if(!r.endless && r.time>=RUN_DURATION){
+  if(reachedTimeLimit(r)){
     r.time=RUN_DURATION;r.state="win";return;
   }
   openReward(r);
