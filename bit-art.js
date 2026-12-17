@@ -1,23 +1,50 @@
 "use strict";
 
-const CHIP_COLORS={x:"#111423",d:"#242636",m:"#373648",l:"#535266",w:"#f4eee0",s:"#bcbace",k:"#2c3039",f:"#ffe4c9",p:"#d79c8e",e:"#1b2431",t:"#9de5e4"};
+const CHIP_COLORS={
+  x:"#141321",d:"#232335",m:"#39394e",l:"#66657f",k:"#303040",
+  W:"#ffffff",w:"#fff5e6",s:"#c9c4d2",f:"#ffe3cd",p:"#d69c91",r:"#ec8f94",
+  e:"#1d263c",g:"#41607b",u:"#64bfc3",t:"#a2fff1"
+};
 const BIT_HEAD=[
-  "........xxxx........","......xxmllmxx......","....xxlmdmmdmlxx....",
-  "...xlmdmmllmmxmlx...","..xlmdmdmddmdmdmlx..","..xmdmmxlmlxmmldmx..",
-  ".xlmdmxwwxkkxmdlmx.","..xxdxwwwxkkkkxdxx..","..xwwwswwxkkkkkkx...",
-  ".xwwwwswwxkkkkkkkx..",".xwwwswwwxkkkkkkkx..",".xwwswwfwwxkkkfkkx..",
-  ".xwwswfffwffkkfkkx..",".xwswffffffffkfkkx..",".xwswfefffeffkfkkx..",
-  ".xwswftffftffkfkkx..",".xwswwfffffffkkkxx..","..xwswpfffffpkkkx...",
-  "..xxswfffffffkkxx...","...xxswpfffpkkxx....",".....xxxfffxxx......"
+  ".........xxxxxx.........",
+  "......xxxlmxxmlxxx......",
+  "....xxllmddxxddmllxx....",
+  "...xlmdxlmmxxmmlxdmlx...",
+  "..xmxxlmddxllxddmlxxmx..",
+  ".xlmdxmmmxdxxdxmmmxdmlx.",
+  ".xmdxxmmxdwwkkdxmmxxdmx.",
+  "xmlxwwwswwwwkkkkmkkkxlmx",
+  "xmxwwwswwwwwkkkkkmkkkxmx",
+  "xxwwWWwwWWwwkkllkkllkkxx",
+  ".xwWwwwwwwwwkkkkkkkklkx.",
+  ".xwwwswwwswwkkkkkkdkkkx.",
+  ".xwwswwwspwwkkkdkkkdkkx.",
+  ".xwwswwsfffskdpffkkdkkx.",
+  ".xwwswxxxxxwfxxxxxkdkkx.",
+  ".xwswpfWexffffxeWfpkdkx.",
+  ".xwswffegxffffxgeffkdkx.",
+  ".xwswfftugffffgutffkdkx.",
+  ".xwssrrffffffffffrrkdkx.",
+  ".xssgtpffffrrffffptgddx.",
+  "..xxtxxppffffffppxxtxx..",
+  "...xg..xxxxxxxxxx..gx..."
 ];
 const BIT_BODY=[
-  ".....xxmdmdxx.......","....xmlmxxmlmx......","...xmlmxdxdmlmx.....",
-  "...xlmmdxddmmlx.....","...xdmdmdmdmdmx.....","..xmdxdmdmdxdmdx....",
-  "..xmldmdmdmdmlmx....","..xfdxmlmlmxdmfx....","...xxxlmlmxlxxx.....",
-  "....xmdmdmdmdx......","...xldlmlmldmlx.....","...xmdmdmdmdmdx.....",
-  "..xmlmlmlmlmlmlx....","..xmdmdmdmdmdmdx....",".xldmlmlmlmlmdmlx...",
-  ".xmmxlxlxlxlxmmx...","..xxx.xxxxx.xxx....."
+  ".....xxxxxxxxxxxxxx.....",
+  "....xlmdxlmddmlxdmlx....",
+  "...xmmmdxmdttdmxdmmmx...",
+  "...xlddxmmlxxlmmxddlx...",
+  "...xmdxxmmxddxmmxxdmx...",
+  "..xdmxmmddmddmddmmxmdx..",
+  "..xsxxlmmxmmmmxmmlxxsx..",
+  "..xfxxdmdmddddmdmdxxfx..",
+  "...xxmlxllxllxllxlmxx...",
+  "...xmmddmddmmddmddmmx...",
+  "..xmddmmddxmmxddmmddmx..",
+  ".xldxllxmlmllmlmxllxdlx.",
+  "..xxxdxxxxxxxxxxxxdxxx.."
 ];
+const BIT_SHOE=[".xmdx",".xdmx",".xdxx","xllmx","xxxxx"];
 const BUG_MASK=[
   "...xx.....xx...", "..xclx...xlcx..","..xxccx.xccxx..",".xcxxcccccxxcx.",
   "xctxcclllccxtcx","..xclcclcclcx..","..xccxxcxxccx..",".xcxcccccxcxc.",
@@ -59,6 +86,7 @@ function getSprite(id){
   let sprite;
   if(id==="bit-head") sprite=pixelSprite(BIT_HEAD,CHIP_COLORS);
   else if(id==="bit-body") sprite=pixelSprite(BIT_BODY,CHIP_COLORS);
+  else if(id==="bit-shoe") sprite=pixelSprite(BIT_SHOE,CHIP_COLORS);
   else if(id==="gallium") sprite=pixelSprite(REX,PALETTES.dino);
   else if(id==="nyan") sprite=pixelSprite(CAT,PALETTES.cat);
   else{
@@ -79,19 +107,26 @@ function strokeRing(ctx,x,y,r,color,width=1){
   ctx.beginPath();ctx.arc(Math.round(x),Math.round(y),r,0,TAU);ctx.stroke();
 }
 function bitDraw(ctx,x,y,t,{scale=1,face=1,moving=false,hit=false,idleBounce=true}={}){
-  const head=getSprite("bit-head"),body=getSprite("bit-body");
+  const head=getSprite("bit-head"),body=getSprite("bit-body"),shoe=getSprite("bit-shoe");
   ctx.save();ctx.translate(Math.round(x),Math.round(y));ctx.scale(scale,scale);
-  pixelOval(ctx,0,0,13,4,"#04141cb8");
+  pixelOval(ctx,0,0,12,2,"#04141cb8");
   if(hit && Math.floor(t*21)%2) ctx.globalAlpha=.48;
-  const step=moving?Math.sin(t*23):0;
-  const bob=moving?Math.floor(Math.abs(step)*2):idleBounce?Math.round(Math.sin(t*4)*.65):0;
+  const step=moving?Math.round(Math.sin(t*17)*2):0;
+  const bob=moving?Math.floor(Math.abs(step)/2):idleBounce?Math.round(Math.sin(t*4)*.65):0;
   ctx.scale(face,1);ctx.imageSmoothingEnabled=false;
-  paint(ctx,-6,-6+step*2-bob,4,6,"#161623");paint(ctx,2,-6-step*2-bob,4,6,"#161623");
-  paint(ctx,-8,-2+step*2-bob,6,2,"#352d43");paint(ctx,2,-2-step*2-bob,7,2,"#352d43");
-  ctx.drawImage(body,-10,-20-bob);
-  ctx.drawImage(head,-10,-39-bob);
-  if(!moving && Math.floor(t*10)%46===0){
-    paint(ctx,-4,-25-bob,2,2,"#f3cfb4");paint(ctx,1,-25-bob,2,2,"#f3cfb4");
+  for(const side of [-1,1]){
+    ctx.save();ctx.scale(side,1);
+    ctx.drawImage(shoe,-7+side*step,-5-Math.max(0,side*step));
+    ctx.restore();
+  }
+  ctx.drawImage(body,-12,-16-bob);
+  ctx.translate(moving?1:0,-37-bob);
+  ctx.drawImage(head,-12,0);
+  if(idleBounce && t%4.6>4.46){
+    for(const left of [-6,1]){
+      paint(ctx,left,14,5,4,CHIP_COLORS.f);
+      paint(ctx,left,16,5,1,CHIP_COLORS.x);
+    }
   }
   ctx.restore();
 }

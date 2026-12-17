@@ -308,7 +308,7 @@ function showReward(){
     status.append(line);
   }
   const panel=node("div",undefined,"reward-panel");
-  if(box) copy(panel,"装備は2段階、能力値は通常の2倍強化されます。");
+  if(box) copy(panel,"新規アイテムはVer.2で獲得。装備中の武器・アイテムは最大2段階更新、能力値は通常の2倍です。");
   const row=node("div",undefined,"reward-grid");
   let selected=0;
   const confirm=button("獲得",()=>chooseReward(selected),"primary");
@@ -330,7 +330,9 @@ function showReward(){
     const passive=BASIC_MODULES[opt.id];
     const description=passive?moduleDescription(opt.id,level):opt.desc;
     const tag=passive?"基本攻撃強化":opt.basic?"基本武器":opt.upgrade?"更新":opt.weapon?"自動":"能力";
-    el.append(node("strong",opt.icon),node("b",opt.name+(level?(opt.upgrade||opt.basic?" → Lv.":" Lv.")+level:"")),node("small",tag+" ・ "+description));
+    const current=opt.basic?run.basic.level:update?.equipped?.level;
+    const version=current?" Ver."+current+" → Ver."+level:level?" Ver."+level:"";
+    el.append(node("strong",opt.icon),node("b",opt.name+version),node("small",tag+" ・ "+description));
     if(update){
       const size=update.equipped?update.before+" → "+update.after:update.after;
       const total=usedCapacity(run)-update.before+update.after;
@@ -411,16 +413,16 @@ function showItem(w){
   if(dialog.open || run.state!=="play") return;
   paused=true;
   const item=WEAPONS[w.id];
-  const content=modal(item.name+" Lv."+w.level,"AUTO ITEM","pause");
+  const content=modal(item.name+" Ver."+w.level,"AUTO ITEM","pause");
   copy(content,item.passive?moduleDescription(w.id,w.level):item.desc);
   copy(content,"サイズ "+itemSize(w.id,w.level)+"　使用容量 "+usedCapacity(run)+" / "+run.stats.capacity);
-  if(ITEM_SIZES[w.id]) copy(content,"Lv.1〜6　"+ITEM_SIZES[w.id].join(" → "));
+  if(ITEM_SIZES[w.id]) copy(content,"Ver.1〜Ver.6　"+ITEM_SIZES[w.id].join(" → "));
   controls(content,["再開",()=>{paused=false;closeDialog();},"primary"]);
 }
 function renderInventory(){
   const items=run.weapons.map(w=>{
-    const item=button(WEAPONS[w.id].icon+" "+w.level,()=>showItem(w),"item");
-    item.title=WEAPONS[w.id].name+" Lv."+w.level;
+    const item=button(WEAPONS[w.id].icon+" Ver."+w.level,()=>showItem(w),"item");
+    item.title=WEAPONS[w.id].name+" Ver."+w.level;
     item.style.color=WEAPONS[w.id].color;return item;
   });
   const usage=node("span","容量 "+usedCapacity(run)+"/"+run.stats.capacity,"item memory-meter");
@@ -440,7 +442,7 @@ function renderHud(){
   const basic=run.basic,base=SYSTEMS[basic.id];
   const action=$("basic");
   action.textContent=base.icon+" "+base.name+" "+(basic.left>0?basic.left.toFixed(1)+"s":"基本攻撃");
-  action.title=basic.id+" Lv."+basic.level+" ・ "+basicDetail(basic.id,basic.level);
+  action.title=basic.id+" Ver."+basic.level+" ・ "+basicDetail(basic.id,basic.level);
   action.style.setProperty("--ready",100*Math.max(0,1-basic.left*basicModifiers(run).freq/base.period)+"%");
   action.setAttribute("aria-disabled",String(basic.left>0));
   $("run-mode").textContent=run.endless?"ENDLESS":"SURVIVAL";
@@ -544,12 +546,12 @@ function catalogCard(id){
     card.append(portrait,title,node("p",CODEX[id]));
   }else{
     title.prepend(node("span",item.icon));
-    const meta=item.passive?["常時発動","Lv.1"]:[basic?id:"自動",item.period+"秒"];
+    const meta=item.passive?["常時発動","Ver.1"]:[basic?id:"自動",item.period+"秒"];
     if(item.mult) meta.push("攻撃力 ×"+item.mult);
     card.append(title,node("small",meta.join(" ・ ")),node("p",item.desc));
     if(!basic){
-      if(item.passive) card.append(node("p","Lv.6　"+moduleDescription(id,6)));
-      card.append(node("p","サイズ（Lv.1〜6）　"+ITEM_SIZES[id].join(" → "),"size-steps"));
+      if(item.passive) card.append(node("p","Ver.6　"+moduleDescription(id,6)));
+      card.append(node("p","サイズ（Ver.1〜Ver.6）　"+ITEM_SIZES[id].join(" → "),"size-steps"));
     }
     if(basic){
       const drives=Object.keys(DRIVE_OS).filter(drive=>DRIVE_OS[drive].includes(id));
@@ -563,7 +565,7 @@ function renderCollection(){
   catalogFilters($("filters"),["基本武器とOS","アイテム一覧","図鑑"],label=>{
     catalog.replaceChildren();
     if(label==="基本武器とOS"){
-      catalog.append(node("p","ハードウェア画面で、先頭の装着済みドライブの起動OSを選びます。基本武器は専用枠に装備され、レベルアップ時の更新で最大Lv.6まで強化できます。","modal-copy"));
+      catalog.append(node("p","ハードウェア画面で、先頭の装着済みドライブの起動OSを選びます。基本武器は専用枠に装備され、レベルアップ時の更新で最大Ver.6まで強化できます。","modal-copy"));
     }
     const groups=label==="アイテム一覧"?ITEM_GROUPS:label==="基本武器とOS"?{"基本武器":Object.keys(SYSTEMS)}:{
       "通常":Object.keys(ENEMIES).filter(id=>!ENEMIES[id].rare && !ENEMIES[id].boss),
