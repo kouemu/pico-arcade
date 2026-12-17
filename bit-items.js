@@ -61,6 +61,8 @@ function rayDamage(r,point,angle,length,width,power,color,arc=0){
 }
 // Percent bonuses are additive within each stat. Only basic attacks use them.
 const BASIC_MODULES={
+  autoRepeat:{name:"オートリピート",icon:"⟳",color:"#ffda79",boxOnly:true,
+    desc:"基本攻撃を長押しすると、クールタイムが終わるたびに連射します。"},
   pipeline:{name:"命令パイプライン",icon:"»",color:"#74e6ff",rate:[12,16,20,24,28,32]},
   clockSync:{name:"同期クロック",icon:"◴",color:"#ffb2dc",rate:[6,8,10,12,14,16],xp:[8,12,16,20,24,28]},
   traceLog:{name:"実行ログ",icon:"▤",color:"#aceb80",xp:[20,28,36,44,52,60]},
@@ -68,6 +70,7 @@ const BASIC_MODULES={
 };
 function moduleDescription(id,level){
   const module=BASIC_MODULES[id];
+  if(module.desc) return module.desc;
   const bonuses=[];
   if(module.rate) bonuses.push("基本攻撃の頻度 +"+module.rate[level-1]+"%");
   if(module.xp) bonuses.push("基本攻撃の経験値 +"+module.xp[level-1]+"%");
@@ -296,6 +299,7 @@ const ACTIVE_ITEMS=Object.values(ITEM_GROUPS).flat();
 
 // Memory cost at Lv.1 through Lv.6. Legacy items keep the old one-unit footprint.
 const ITEM_SIZES={
+  autoRepeat:[2,2],
   pipeline:[3,3,3,4,4,4], clockSync:[4,4,4,4,4,4],
   traceLog:[3,3,3,3,2,2], profiler:[2,2,2,2,2,2],
   pulse:[3,3,4,4,5,5], arc:[5,5,5,6,6,7], proxy:[4,4,4,4,4,4],
@@ -320,5 +324,6 @@ function itemUpdate(run,id){
   const level=Math.min(6,current+(run.state==="box"?2:1));
   const before=current?itemSize(id,current):0;
   const after=itemSize(id,level);
-  return {equipped,level,before,after,fits:level>current && usedCapacity(run)-before+after<=run.stats.capacity};
+  const eligible=!WEAPONS[id]?.boxOnly || (run.state==="box" && !equipped);
+  return {equipped,level,before,after,fits:eligible && level>current && usedCapacity(run)-before+after<=run.stats.capacity};
 }

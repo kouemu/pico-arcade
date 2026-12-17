@@ -81,6 +81,8 @@ let lastFrame=performance.now(),accumulator=0,lastHud=0,inputPointer=null,lastCh
 let audio=null,mutedStorage=false;
 const pressed=new Set();
 const attackInputs=new Map();
+const extraTouches=new Map();
+const canRepeat=()=>run.weapons.some(w=>w.id==="autoRepeat");
 const touch={x:0,y:0};
 const shortNumber=new Intl.NumberFormat("ja-JP");
 const num=value=>shortNumber.format(value);
@@ -265,7 +267,7 @@ function renderParts(){
   $("parts").replaceChildren(...cards);
 }
 function clearInput(){
-  attackInputs.clear();
+  attackInputs.clear();extraTouches.clear();
   pressed.clear();inputPointer=null;touch.x=0;touch.y=0;
   $("stick").classList.remove("active");
 }
@@ -296,10 +298,10 @@ function closeDialog(){
 function showGuide(){
   if(run && screen==="battle") paused=true;
   const content=modal("遊び方","QUICK START","guide");
-  copy(content,"15分間生き残るとクリア。基本攻撃を発動するたびに経験値を獲得します。左右で照準を360度回転し、離すとその角度を保持します。攻撃ボタンは長押しで連射できます。敵が落とす経験値に近づいて回収し、レベルアップごとに装備や能力を選びます。中断したダイブはホームから再開できます。");
+  copy(content,"15分間生き残るとクリア。基本攻撃を発動するたびに経験値を獲得します。左右で照準を360度回転し、離すとその角度を保持します。基本攻撃は単発です。上位ボックス限定の「オートリピート」を装備すると、長押しで連射できます。敵が落とす経験値に近づいて回収し、レベルアップごとに装備や能力を選びます。中断したダイブはホームから再開できます。");
   const list=node("div",undefined,"guide-list");
   const entries=[
-    ["操作",["PC：WASDで移動、← →で照準を回転、Spaceで照準方向に攻撃。マウスクリックで狙った方向に攻撃。強化は ↑ ↓ で選び、Enter で獲得。PCIeスキルは数字キー 1–6、一時停止は Esc。", "スマホ：ドラッグで移動。左右の矢印で照準を回転、中央の基本攻撃ボタンでその方向に攻撃。PCIeスキルは画面下のボタン。縦横どちらでもプレイできます。"]],
+    ["操作",["PC：WASDで移動、← →で照準を回転、Spaceで照準方向に攻撃。マウスクリックで狙った方向に攻撃。強化は ↑ ↓ で選び、Enter で獲得。PCIeスキルは数字キー 1–6、一時停止は Esc。", "スマホ：ドラッグで移動。フィールドをタップすると、その方向に照準を合わせます。左右の矢印で照準を回転、中央の基本攻撃ボタンでその方向に攻撃。PCIeスキルは画面下のボタン。縦横どちらでもプレイできます。"]],
     ["ビルドとパラメータ",["攻撃力に武器の倍率が掛かります。基本攻撃強化アイテムで基本攻撃の頻度や獲得経験値を増やせます。", "クリティカル率100%超過分は1%につき倍率 +0.01。防御率100%超過分は1%につき防御力 +0.10。", "HPはヘルスポイント。ホームページではありません。防御に成功すると防御力分のダメージを軽減します。"]],
     ["ハードウェアと難易度",["クレジットで買ったパーツは敗北しても残ります。アイテム容量の範囲内でアイテムを装備できます。更新でサイズが変わることがあり、容量を超える候補は出ません。基本武器は容量を消費しません。開始・再開時に電源ポートを装着している場合のみエンドレスモードになります。外した状態で生存時間が15分以上なら、再開時にクリアとなります。", "スタンダードでは3:00、6:30、10:00、13:00にボスが出現。アシストは被ダメージと出現密度を抑え、ボスへの与ダメージを上げます。", "敵の強さはスポーン時に固定され、試合開始時は ×1.00 です。"]],
     ["クレジット",["16体撃破ごとに1 CR、28秒生存ごとに1 CR。ボス撃破で10 CR、クリアで115 CR。拾った通貨とマイニング分も終了時に精算します。"]],
@@ -469,7 +471,8 @@ function showItem(w){
   const content=modal(item.name+" Ver."+w.level,"AUTO ITEM","pause");
   copy(content,item.passive?moduleDescription(w.id,w.level):item.desc);
   copy(content,"サイズ "+itemSize(w.id,w.level)+"　使用容量 "+usedCapacity(run)+" / "+run.stats.capacity);
-  if(ITEM_SIZES[w.id]) copy(content,"Ver.1〜Ver.6　"+ITEM_SIZES[w.id].join(" → "));
+  if(item.boxOnly) copy(content,"上位ボックス限定 ・ 更新なし");
+  else if(ITEM_SIZES[w.id]) copy(content,"Ver.1〜Ver.6　"+ITEM_SIZES[w.id].join(" → "));
   const m=run.record;
   const info=["使用容量 "+usedCapacity(run)+" / "+run.stats.capacity];
   if(m.attacks!==null) info.unshift("基本攻撃 "+num(m.attacks)+"回");
@@ -499,7 +502,7 @@ function renderHud(){
   $("hp-bar").classList.toggle("danger",hero.hp/stats.hp<.28);
   const basic=run.basic,base=SYSTEMS[basic.id];
   const action=$("basic");
-  action.textContent=base.icon+" "+base.name+" "+(basic.left>0?basic.left.toFixed(2)+"s":"基本攻撃");
+  action.textContent=base.icon+" "+base.name+" "+(basic.left>0?basic.left.toFixed(2)+"s":canRepeat()?"長押し連射":"基本攻撃");
   action.title=basic.id+" Ver."+basic.level+" ・ "+basicDetail(basic.id,basic.level);
   action.style.setProperty("--ready",100*Math.max(0,1-basic.left*basicModifiers(run).freq/base.period)+"%");
   action.setAttribute("aria-disabled",String(basic.left>0));
@@ -559,6 +562,11 @@ function animate(now){
       while(accumulator>=1/60 && run.state==="play"){
         stepRun(run,1/60,movement());
         if(attackInputs.size && run.state==="play") updateAimControls(1/60);
+        if(inputPointer?.repeat && !inputPointer.dragged && run.state==="play" &&
+           run.time-inputPointer.started>=.18 && run.basic.left<=0){
+          attack(fieldTarget(inputPointer.x,inputPointer.y));
+          inputPointer.fired=true;
+        }
         accumulator-=1/60;
       }
       for(const event of run.events){
@@ -604,10 +612,12 @@ function catalogCard(id){
     card.append(portrait,title,node("p",CODEX[id]));
   }else{
     title.prepend(node("span",item.icon));
-    const meta=item.passive?["常時発動","Ver.1"]:[basic?id:"自動",decimal(item.period)+"秒"];
+    const meta=item.boxOnly?["上位ボックス限定","Ver.2"]:item.passive?["常時発動","Ver.1"]:[basic?id:"自動",decimal(item.period)+"秒"];
     if(item.mult) meta.push("攻撃力 ×"+decimal(item.mult));
     card.append(title,node("small",meta.join(" ・ ")),node("p",item.desc));
-    if(!basic){
+    if(item.boxOnly){
+      card.append(node("p","サイズ "+itemSize(id,2)+" ・ 更新なし","size-steps"));
+    }else if(!basic){
       if(item.passive) card.append(node("p","Ver.6　"+moduleDescription(id,6)));
       card.append(node("p","サイズ（Ver.1〜Ver.6）　"+ITEM_SIZES[id].join(" → "),"size-steps"));
     }
@@ -742,7 +752,7 @@ function applyAimControl(direction){
   else attack();
 }
 function startAimControl(key,direction){
-  attackInputs.set(key,direction);
+  if(direction || canRepeat()) attackInputs.set(key,direction);
   applyAimControl(direction);
 }
 function updateAimControls(dt){
@@ -752,7 +762,7 @@ function updateAimControls(dt){
     else turn+=direction;
   }
   if(turn) setAim(run.hero,run.hero.angle+Math.sign(turn)*Math.PI*dt);
-  if(fire && run.basic.left<=0) attack();
+  if(fire && run.basic.left<=0 && canRepeat()) attack();
 }
 function attack(target){
   if(paused || dialog.open || screen!=="battle" || !basicAttack(run,target)) return;
@@ -769,39 +779,67 @@ for(const [id,direction] of [["fire-left",-1],["basic",0],["fire-right",1]]){
   for(const type of ["pointerup","pointercancel","lostpointercapture"]){
     control.addEventListener(type,event=>attackInputs.delete(event.pointerId));
   }
+  control.addEventListener("keydown",event=>{
+    if(event.key==="Enter" && event.repeat) event.preventDefault();
+  });
   control.onclick=event=>{
     if(event.detail===0 && run?.state==="play" && !paused && !dialog.open) applyAimControl(direction);
   };
 }
+function fieldTarget(x,y){
+  const rect=canvas.getBoundingClientRect(),p=run.hero;
+  const centerX=Math.round(clamp(p.x,-WORLD.w/2+canvas.width*.24,WORLD.w/2-canvas.width*.24));
+  const centerY=Math.round(clamp(p.y,-WORLD.h/2+canvas.height*.24,WORLD.h/2-canvas.height*.24));
+  return {x:centerX+canvas.width*(x-rect.left)/rect.width-Math.floor(canvas.width/2),
+          y:centerY+canvas.height*(y-rect.top)/rect.height-Math.floor(canvas.height/2)};
+}
 function releasePointer(event){
-  if(inputPointer?.id!==event.pointerId) return;
-  if(event.type==="pointerup" && event.pointerType!=="touch" && !inputPointer.dragged){
-    const rect=canvas.getBoundingClientRect(),p=run.hero;
-    const centerX=Math.round(clamp(p.x,-WORLD.w/2+canvas.width*.24,WORLD.w/2-canvas.width*.24));
-    const centerY=Math.round(clamp(p.y,-WORLD.h/2+canvas.height*.24,WORLD.h/2-canvas.height*.24));
-    attack({x:centerX+canvas.width*((event.clientX-rect.left)/rect.width-.5),
-            y:centerY+canvas.height*((event.clientY-rect.top)/rect.height-.5)});
-  }
-  inputPointer=null;touch.x=0;touch.y=0;
-  $("stick").classList.remove("active");
+  const primary=inputPointer?.id===event.pointerId;
+  const pointer=primary?inputPointer:extraTouches.get(event.pointerId);
+  if(!pointer) return;
+  if(primary){
+    inputPointer=null;touch.x=0;touch.y=0;
+    $("stick").classList.remove("active");
+  }else extraTouches.delete(event.pointerId);
+  if(event.type!=="pointerup" || pointer.dragged || pointer.fired ||
+     paused || dialog.open || run?.state!=="play" ||
+     Math.hypot(event.clientX-pointer.x,event.clientY-pointer.y)>8) return;
+  const target=fieldTarget(event.clientX,event.clientY);
+  if(event.pointerType==="touch"){
+    if(distance(run.hero,target)>1) setAim(run.hero,aim(run.hero,target));
+  }else attack(target);
 }
 field.addEventListener("pointerdown",event=>{
-  if(inputPointer || !run || run.state!=="play" || dialog.open || event.button!==0) return;
+  if(!run || paused || run.state!=="play" || dialog.open || event.button!==0) return;
+  const pointer={id:event.pointerId,x:event.clientX,y:event.clientY,started:run.time,
+    repeat:event.pointerType==="mouse" && canRepeat()};
+  if(inputPointer){
+    if(event.pointerType==="touch"){
+      extraTouches.set(event.pointerId,pointer);
+      field.setPointerCapture(event.pointerId);
+    }
+    return;
+  }
   const box=field.getBoundingClientRect();
-  inputPointer={id:event.pointerId,x:event.clientX,y:event.clientY};
+  inputPointer=pointer;
   field.setPointerCapture(event.pointerId);
   $("stick").style.left=event.clientX-box.left+"px";$("stick").style.top=event.clientY-box.top+"px";
   $("stick").firstElementChild.style.transform="translate(-50%,-50%)";
   $("stick").classList.add("active");
 });
 field.addEventListener("pointermove",event=>{
-  if(inputPointer?.id!==event.pointerId) return;
-  const dx=event.clientX-inputPointer.x,dy=event.clientY-inputPointer.y;
+  const pointer=inputPointer?.id===event.pointerId?inputPointer:extraTouches.get(event.pointerId);
+  if(!pointer) return;
+  const dx=event.clientX-pointer.x,dy=event.clientY-pointer.y;
   const len=Math.hypot(dx,dy),divisor=Math.max(42,len);
-  if(len>8) inputPointer.dragged=true;
+  if(len>8) pointer.dragged=true;
+  if(pointer!==inputPointer || !pointer.dragged) return;
   touch.x=len>5?dx/divisor:0;touch.y=len>5?dy/divisor:0;
   $("stick").firstElementChild.style.transform=`translate(calc(-50% + ${touch.x*26}px), calc(-50% + ${touch.y*26}px))`;
 });
+for(const type of ["selectstart","contextmenu","dragstart"]){
+  $("battle").addEventListener(type,event=>event.preventDefault());
+}
 for(const type of ["pointerup","pointercancel","lostpointercapture"]) field.addEventListener(type,releasePointer);
 window.addEventListener("blur",()=>{clearInput();if(screen==="battle" && !dialog.open) pauseRun();});
 document.addEventListener("visibilitychange",()=>{if(document.hidden){clearInput();if(screen==="battle" && !dialog.open) pauseRun();}});
