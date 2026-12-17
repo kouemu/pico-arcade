@@ -29,6 +29,69 @@ const BIT_HEAD=[
   "..xxtxxppffffffppxxtxx..",
   "...xg..xxxxxxxxxx..gx..."
 ];
+const BIT_LEFT=[
+  ".......xxxxxx...........",
+  ".....xxlmxxmlxxx........",
+  "...xxlmddxxddmllxxx.....",
+  "..xlmxlmmxxmmlxdmmlx....",
+  ".xmlxlmddxllxddmlxdmx...",
+  ".xmdxmmxdxxdxmmmxldmlx..",
+  "xlmxxmxdwkkkdxmxxmdmmx..",
+  "xmxwwwswwkkkkkkkkmmkmmx.",
+  "xxwwwswwwkkkkkkkkkkkmkx.",
+  "xwWWwwWWwkkllkkllkkkkmx.",
+  "xwwwwwwwwkkkkkkkkllkkkx.",
+  "xwwwswwswkkkdkkkkkkkkkx.",
+  "xwwswwspwkkkdkdkkkkkmkx.",
+  "xwswwsffskkffpkdkkkkdkx.",
+  "xwsxxxffxxxxxdkkdkkkdkx.",
+  "xwsWexffWexffdkkdkkkdkx.",
+  "xwsegxffegxffdkkdkkkdkx.",
+  "xwstugfftugffdkkdkkkdkx.",
+  "xsprrffffffrrpgkkdkkkdx.",
+  ".xpffrrfffffptxdkdkkdx..",
+  "..xxpfffffppxtxxdkddx...",
+  "....xxxxxxx..g..xxxx...."
+];
+const BIT_RIGHT=[
+  "...........xxxxxx.......",
+  "........xxxlmxxmlxx.....",
+  ".....xxxllmddxxddmlxx...",
+  "....xlmmdxlmmxxmmlxmlx..",
+  "...xmdxlmddxllxddmlxlmx.",
+  "..xlmdlxmmmxdxxdxmmxdmx.",
+  "..xmmdmxxmxdwwwkdxmxxmlx",
+  ".xmmwwwwwwwwwwwkkkmkkxmx",
+  ".xwswwwwwwwwwwwkkkkkkkxx",
+  ".xwwwWWwwwWWwwwkkllkllkx",
+  ".xwwWwwwwwwwwwwkkkkkkkkx",
+  ".xwwwwwwwwwswwskkkdkkkkx",
+  ".xwswwwswwswwwwkdkdkdkkx",
+  ".xwswwwswspffswkffpkkdkx",
+  ".xwswwwswwsxxxxxffxxxdkx",
+  ".xwswwwswwsffWexffWexdkx",
+  ".xwswwwswwsffegxffegxdkx",
+  ".xwswwwswwsfftugfftugdkx",
+  ".xsswwwswwgprrffffffrppx",
+  "..xsswwswxtpfffffrrffpx.",
+  "...xsswsxxtxppfffffpxx..",
+  "....xxxx..g..xxxxxxx...."
+];
+const BIT_TURN=[
+  "......xxxxxxxxxxxxx.....",
+  ".....xlmmdxxlmdxmmmx....",
+  "....xlmmdxmdttdxdlmx....",
+  "....xmmmdxmxlxmmxdmxx...",
+  ".....xdmdxmdxmdxdxmlxx..",
+  "....xxldxmmddmmdxxsxffx.",
+  "...xmxssxllxmlmmlx.xxx..",
+  "..xmdxffxmddmdmdmx......",
+  "..xmlxxxxlxlxllxlmx.....",
+  ".xmddmmddmmddmddmmx.....",
+  "xmddmxmmddxmmxddmdmx....",
+  "xlxlmxlxmlmllmxlxllx....",
+  ".xxxdxxxxxxxxxxxxdx....."
+];
 const BIT_BODY=[
   ".....xxxxxxxxxxxxxx.....",
   "....xlmdxlmddmlxdmlx....",
@@ -85,6 +148,9 @@ function getSprite(id){
   if(spriteBank.has(id)) return spriteBank.get(id);
   let sprite;
   if(id==="bit-head") sprite=pixelSprite(BIT_HEAD,CHIP_COLORS);
+  else if(id==="bit-left") sprite=pixelSprite(BIT_LEFT,CHIP_COLORS);
+  else if(id==="bit-right") sprite=pixelSprite(BIT_RIGHT,CHIP_COLORS);
+  else if(id==="bit-turn") sprite=pixelSprite(BIT_TURN,CHIP_COLORS);
   else if(id==="bit-body") sprite=pixelSprite(BIT_BODY,CHIP_COLORS);
   else if(id==="bit-shoe") sprite=pixelSprite(BIT_SHOE,CHIP_COLORS);
   else if(id==="gallium") sprite=pixelSprite(REX,PALETTES.dino);
@@ -106,26 +172,32 @@ function strokeRing(ctx,x,y,r,color,width=1){
   ctx.strokeStyle=color;ctx.lineWidth=width;
   ctx.beginPath();ctx.arc(Math.round(x),Math.round(y),r,0,TAU);ctx.stroke();
 }
-function bitDraw(ctx,x,y,t,{scale=1,face=1,moving=false,hit=false,idleBounce=true}={}){
-  const head=getSprite("bit-head"),body=getSprite("bit-body"),shoe=getSprite("bit-shoe");
+function bitDraw(ctx,x,y,t,{scale=1,face=0,moving=false,hit=false,idleBounce=true}={}){
+  const head=getSprite(face<0?"bit-left":face>0?"bit-right":"bit-head");
+  const body=getSprite(face?"bit-turn":"bit-body"),shoe=getSprite("bit-shoe");
   ctx.save();ctx.translate(Math.round(x),Math.round(y));ctx.scale(scale,scale);
   pixelOval(ctx,0,0,12,2,"#04141cb8");
   if(hit && Math.floor(t*21)%2) ctx.globalAlpha=.48;
   const step=moving?Math.round(Math.sin(t*17)*2):0;
   const bob=moving?Math.floor(Math.abs(step)/2):idleBounce?Math.round(Math.sin(t*4)*.65):0;
-  ctx.scale(face,1);ctx.imageSmoothingEnabled=false;
+  ctx.imageSmoothingEnabled=false;
+  ctx.save();
+  if(face<0) ctx.scale(-1,1);
   for(const side of [-1,1]){
-    ctx.save();ctx.scale(side,1);
-    ctx.drawImage(shoe,-7+side*step,-5-Math.max(0,side*step));
+    ctx.save();ctx.scale(face?-1:side,1);
+    ctx.drawImage(shoe,(face && side===1?2:-7)+side*step,-5-Math.max(0,side*step));
     ctx.restore();
   }
   ctx.drawImage(body,-12,-16-bob);
-  ctx.translate(moving?1:0,-37-bob);
+  ctx.restore();
+  // The two head poses preserve the white and black sides of the bob.
+  ctx.translate(face*(moving?2:1),-37-bob);
   ctx.drawImage(head,-12,0);
   if(idleBounce && t%4.6>4.46){
-    for(const left of [-6,1]){
-      paint(ctx,left,14,5,4,CHIP_COLORS.f);
-      paint(ctx,left,16,5,1,CHIP_COLORS.x);
+    const eyes=face<0?[[-9,3],[-4,5]]:face>0?[[-1,5],[6,3]]:[[-6,5],[1,5]];
+    for(const [left,width] of eyes){
+      paint(ctx,left,14,width,4,CHIP_COLORS.f);
+      paint(ctx,left,16,width,1,CHIP_COLORS.x);
     }
   }
   ctx.restore();
