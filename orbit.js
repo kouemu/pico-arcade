@@ -58,17 +58,16 @@ function stats(load){
 const saveKey='pico.orbit.v1';
 let profile={load:[0,0,0,0,0,0],slots:['バリア','加速'],credits:700,cargo:0,hp:140,fuel:1080,fuelRevision:2,kills:0};
 try{
-  const p=JSON.parse(localStorage.getItem(saveKey));
+  const p=!localStorage.getItem(saveKey+'.owner')&&JSON.parse(localStorage.getItem(saveKey));
   if(p?.load.length===6&&p.load.every((x,i)=>Number.isInteger(x)&&!!parts[i][x])&&p.slots.length===2&&p.slots.every(x=>stats(p.load).skills.includes(x))&&
     ['credits','cargo','hp','fuel','kills'].every(k=>Number.isFinite(p[k])&&p[k]>=0))profile=p;
 }catch{}
 let spec=stats(profile.load), saveOK=true;
-function save(){try{localStorage.setItem(saveKey,JSON.stringify(profile))}catch{saveOK=false}}
+function save(force=false){try{orbitSave.save(force===true)}catch{saveOK=false}}
 // Preserve each existing tank’s fill ratio after the sixfold capacity increase.
 if(profile.fuelRevision!==2){
   profile.fuel=Math.min(spec.fuel,profile.fuel*6);
   profile.fuelRevision=2;
-  save();
 }
 const scrapPrice=2,litresPerCredit=6;
 const fuelCost=litres=>Math.ceil(litres/litresPerCredit);
@@ -1817,13 +1816,13 @@ function screen(id,html){
 function title(){
   activeBase=savedBase();
   player.position.set(0,0,0);
-  screen('title',`<section><small>◢　PICO ARCADE　 /　 FLIGHT 06</small>
+  screen('title',`<section><small>◢　PICO ARCADE　 /　 FLIGHT 07</small>
     <h1>ORBIT<br><em>BREAK</em></h1>
     <p>大気圏を越え、12の惑星を翔けろ。<br>15拠点で依頼を受け、愛機を仕立てて艦隊戦へ。</p>
     <div class="row"><button class="primary" id="start">出撃　▶</button>
-    <button id="hangar">格納庫</button><button id="help">操作方法</button></div>
+    <button id="hangar">格納庫</button><button id="help">操作方法</button></div><p><button id="sync">セーブデータ同期</button> <small data-cloud>${orbitSave.status}</small></p>
     <p><small>${baseName(activeBase)}　 /　 ${profile.credits} CR　 /　 ${profile.kills} KILLS</small></p></section>`);
-  $('start').onclick=launch;$('hangar').onclick=()=>dock();$('help').onclick=()=>help(true);
+  $('sync').onclick=orbitSave.settings;$('start').onclick=launch;$('hangar').onclick=()=>dock();$('help').onclick=()=>help(true);
 }
 let engineNoise,noiseFilter;
 function startAudio(){
@@ -2059,7 +2058,7 @@ function hangar(info=''){
   <div class="baseLine"><small>${activeBase.name}　/　${activeBase.pad?activeBase.city+' ・ 着陸台':'軌道コロニー'}</small><button id="quest">クエスト　${questTotal()}</button></div>
   <div class="bayTitle"><h2>格納庫　<b>${profile.credits} CR</b></h2>
   <div class="row"><button id="home">タイトル</button><button id="start" class="primary">出撃　▶</button></div></div>
-  <div class="saveLine"><span>再開地点　<b>${baseName(savedBase())}</b></span>
+  <div class="saveLine"><span data-cloud>${orbitSave.status}</span><span>再開地点　<b>${baseName(savedBase())}</b></span>
     <button id="checkpoint">${savedBase()===activeBase?'◆ ここでセーブ':'ここをセーブ地点にする'}</button></div>
   <div class="status" role="status">${saveOK?info:'このブラウザでは保存できません'}</div>
   <div class="row bayStores">積荷 ${profile.cargo} 個　使用率 ${Math.ceil(profile.cargo*100/spec.hold)}%　燃料 ${Math.floor(profile.fuel/spec.fuel*100)}%　耐久 ${Math.ceil(profile.hp/spec.hp*100)}%</div>
@@ -2138,7 +2137,7 @@ onkeydown=e=>{
 };
 onkeyup=e=>{keys[e.code]=false};
 onblur=()=>{if(mode==='flight')pause()};
-onpagehide=save;$('pause').onclick=pause;$('land').onclick=toggleLanding;$('visit').onclick=visitPad;
+onpagehide=()=>save(true);$('pause').onclick=pause;$('land').onclick=toggleLanding;$('visit').onclick=visitPad;
 // Prevent native text handles and long-press menus without blocking hangar scrolling.
 for(const event of ['selectstart','contextmenu','dragstart']){
   document.addEventListener(event,e=>{
@@ -2216,7 +2215,7 @@ function render(t){
   ctx.clearRect(0,0,w,h);if(mode==='flight')drawHud();
 }
 document.addEventListener('visibilitychange',()=>{
-  if(document.hidden&&mode==='flight')pause();
+  if(document.hidden){if(mode==='flight')pause();save(true)}
 });
 let last=performance.now();
 function frame(now){
@@ -2228,4 +2227,204 @@ function frame(now){
   }
   requestAnimationFrame(frame);
 }
-title();requestAnimationFrame(frame);
+// PICO ARCADE save v1. The shared site ID is a secret, never part of a URL.
+const orbitSave=(()=>{
+  const endpoint='https://222.228.43.204/v1',game='orbit-break';
+  const ID='pico.id.v1',DEVICE='pico.device.v1',attempt='pico.new.attempt.v1';
+  const valid=s=>typeof s==='string'&&/^[0-9]{12}$/.test(s);
+  const revision=s=>typeof s==='string'&&/^(0|[1-9]\d*)$/.test(s);
+  const lock=(key,work)=>navigator.locks?navigator.locks.request(key,work):work();
+  let id,dev,key,entry,ready=false,busy,again=false,check=true,timer,status='読込中',blocked=false;
+  function show(msg){
+    status=msg;
+    for(const el of document.querySelectorAll('[data-cloud]'))el.textContent=msg;
+  }
+  function same(){return (localStorage.getItem(ID)||'')===id}
+  let snapshot;
+  function current(){
+    if(snapshot===localStorage.getItem(key))return true;
+    ready=false;location.reload();return false;
+  }
+  function persist(){
+    if(!same()||!current())throw Error();
+    const next=JSON.stringify(entry);
+    localStorage.setItem(key,next);snapshot=next;
+  }
+  function encode(){return JSON.stringify({schema:1,profile})}
+  function decode(data){
+    if(typeof data!=='string'||new TextEncoder().encode(data).length>16384)throw Error();
+    const obj=JSON.parse(data),p=obj?.profile;
+    if(obj?.schema!==1||!p||!Array.isArray(p.load)||p.load.length!==6||
+      !p.load.every((n,i)=>Number.isInteger(n)&&n>=0&&n<parts[i].length))throw Error();
+    const s=stats(p.load);
+    if(!Array.isArray(p.slots)||p.slots.length!==2||!p.slots.every(x=>s.skills.includes(x))||
+      !Number.isFinite(p.credits)||p.credits<0||!['kills','cargo'].every(k=>Number.isSafeInteger(p[k])&&p[k]>=0)||
+      !Number.isFinite(p.hp)||p.hp<=0||p.hp>s.hp||p.cargo>s.hold||
+      !Number.isFinite(p.fuel)||p.fuel<0||p.fuel>s.fuel||p.fuelRevision!==2||
+      (p.checkpoint!==undefined&&!places.some(b=>b.name===p.checkpoint))||
+      (p.best!==undefined&&(!p.best||typeof p.best!=='object'||Array.isArray(p.best)||
+      Object.entries(p.best).some(([k,v])=>!planets.some(b=>b.name===k)||!Number.isFinite(v)||v<0)))||
+      (p.orders!==undefined&&(!Array.isArray(p.orders)||p.orders.length>3))||
+      (p.rounds!==undefined&&(!Array.isArray(p.rounds)||p.rounds.length!==places.length||
+      !p.rounds.every(n=>Number.isSafeInteger(n)&&n>=0&&n<=1e8))))throw Error();
+    return p;
+  }
+  async function call(op,...fields){
+    const body=[op,dev,...fields].join('\n');
+    if(body.includes('\0')||new TextEncoder().encode(body).length>16600)throw Error();
+    const res=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},
+      body,credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',keepalive:op==='put',signal:AbortSignal.timeout(15000)});
+    if(res.status!==(op==='new'?201:200))throw Object.assign(Error(),{status:res.status});
+    return res.text();
+  }
+  async function identity(retry=false,input){
+    await lock('pico.id.v1',async()=>{
+      dev=localStorage.getItem(DEVICE);
+      if(!dev){dev=crypto.randomUUID();localStorage.setItem(DEVICE,dev)}
+      if(!/^[A-Za-z0-9_-]{16,64}$/.test(dev))throw Error();
+      const old=localStorage.getItem(ID);
+      if(input){
+        if(!same()||!valid(input)||await call('sync',input)!==input||!same())throw Error();
+        localStorage.setItem(ID,input);return;
+      }
+      if(old||(!retry&&localStorage.getItem(attempt)))return;
+      localStorage.setItem(attempt,'1');
+      const fresh=await call('new');
+      if(valid(fresh)&&!localStorage.getItem(ID))localStorage.setItem(ID,fresh);
+    });
+  }
+  async function read(){
+    try{
+      const raw=await call('get',id,game),cut=raw.indexOf('\n'),rev=raw.slice(0,cut),data=raw.slice(cut+1);
+      try{if(cut<1||!revision(rev))throw Error();decode(data)}
+      catch{throw Object.assign(Error(),{bad:true})}
+      return {rev,data};
+    }catch(e){if(e.status===404)return {rev:'0',data:null};throw e}
+  }
+  function conflict(remote){
+    if(mode==='flight')pause();
+    return confirm('別の端末またはタブのセーブがあります。\nOK でサーバー版を読み込み、この端末の未送信分を破棄します。\nキャンセルで端末版を保持します。')||
+      (confirm('端末版でサーバーのデータを上書きしますか？\nキャンセルすると送信を保留します。')?false:null);
+  }
+  async function reconcile(start){
+    const remote=await read();
+    if(!same())return;
+    if(remote.data&&remote.data!==entry.data){
+      if(!start&&!entry.dirty&&entry.rev!==remote.rev){ready=false;location.reload();return}
+      let use=true;
+      if(entry.dirty&&entry.rev!==remote.rev){
+        use=conflict(remote);
+        if(use===null){blocked=true;show('競合・送信保留');return}
+      }else if(entry.dirty)use=false;
+      if(use){
+        entry={...remote,dirty:false};persist();
+        if(!start){ready=false;location.reload();return}
+      }
+    }
+    entry.rev=remote.rev;
+    entry.dirty=remote.data!==entry.data;
+    check=false;persist();
+  }
+  function flush(){
+    if(!ready||!id||blocked||!same())return;
+    clearTimeout(timer);
+    if(busy){again=true;return busy}
+    busy=lock('pico.save.'+game,async()=>{
+      try{
+        if(!same()||!current())return;
+        if(check)await reconcile(false);
+        for(let tries=0;ready&&!blocked&&same()&&entry.dirty&&tries<2;tries++){
+          const sent=entry.data;
+          decode(sent);show('送信中');
+          try{
+            const rev=await call('put',id,game,entry.rev,sent);
+            if(!revision(rev))throw Error();
+            entry.rev=rev;entry.dirty=entry.data!==sent;
+            if(same())persist();
+          }catch(e){
+            if(e.status!==409)throw e;
+            check=true;await reconcile(false);
+          }
+        }
+        if(!blocked)show(entry.dirty?'送信待ち':'サーバー保存済み');
+      }catch(e){
+        check=true;blocked=true;
+        show(e.bad?'読込データ異常・送信保留':e.status===404?'ID確認が必要':'端末保存・再接続待ち');
+        if(!e.bad&&e.status!==404)timer=setTimeout(retry,60000);
+      }
+    }).finally(()=>{busy=null;if(again){again=false;if(entry.dirty&&!blocked)flush()}});
+    return busy;
+  }
+  function save(force=false){
+    if(!ready||!same())return;
+    const data=encode();
+    if(entry.data!==data){
+      entry.data=data;entry.dirty=true;persist();
+      if(!blocked)show(id?'送信待ち':'端末保存');
+      if(!force&&!blocked&&id){clearTimeout(timer);timer=setTimeout(flush,900)}
+    }
+    if(force&&entry.dirty&&!blocked)flush();
+  }
+  function retry(){
+    if(!ready||!id||busy)return;
+    blocked=false;check=true;flush();
+  }
+  async function settings(){
+    const input=prompt('セーブデータ同期\n現在のIDを控えてください。第三者には教えないでください。\n別の12桁のIDで切替。変更せずOKで再接続'+(!id?'・新規発行':''),id);
+    if(input===null)return;
+    if(input!==id&&!valid(input)){alert('数字12桁で入力してください');return}
+    if(input===id&&id){retry();return}
+    try{
+      save(true);await busy;
+      if(id&&entry.dirty){alert('未送信のセーブがあります。再接続してから切り替えてください。');return}
+      if(input&&!id&&entry.dirty&&!confirm('この端末の進行分を入力したIDに移行しますか？ 既存のセーブがある場合は次に選択できます。'))return;
+      if(input&&!confirm('参照先を切り替えます。セーブデータは合成されません。'))return;
+      await identity(true,input);
+      if(!localStorage.getItem(ID))throw Error();
+      ready=false;location.reload();
+    }catch(e){alert(e.status===404?'IDが存在しないか、一度も保存されていません':'接続できません。現在のデータを維持します。')}
+  }
+  async function start(){
+    screen('loading','<section class="panel">セーブを確認中…</section>');
+    try{
+      try{await identity()}catch{}
+      id=localStorage.getItem(ID)||'';
+      if(id&&!valid(id))throw Error();
+      key='pico.cache.v1.'+(id||'offline')+'.'+game;
+      const offline='pico.cache.v1.offline.'+game;
+      const owner=saveKey+'.owner';
+      const migrate=!localStorage.getItem(owner);
+      let raw=snapshot=localStorage.getItem(key);
+      if(!raw&&id&&migrate)raw=localStorage.getItem(offline);
+      entry=raw?JSON.parse(raw):{rev:'0',data:encode(),dirty:migrate&&!!localStorage.getItem(saveKey)};
+      if(!revision(entry.rev)||typeof entry.dirty!=='boolean')throw Error();
+      decode(entry.data);
+      if(!id)persist();
+      if(id){
+        persist();
+        if(migrate)localStorage.setItem(owner,'1');
+        try{await reconcile(true)}
+        catch(e){
+          blocked=true;show(e.bad?'読込データ異常・送信保留':'端末保存・再接続待ち');
+          if(!e.bad)timer=setTimeout(retry,60000);
+        }
+      }
+      profile=decode(entry.data);spec=stats(profile.load);initQuests();
+      scene.remove(player);player=fighter(profile.load);
+      activeBase=savedBase();courseSector=activeBase.sector;
+      ready=true;
+      if(!blocked)show(!id?'端末保存・ID未接続':entry.dirty?'送信待ち':'サーバー保存済み');
+      if(id&&entry.dirty)flush();
+    }catch{saveOK=false;show('端末データを確認できません・保存停止')}
+    title();requestAnimationFrame(frame);
+  }
+  addEventListener('online',retry);
+  addEventListener('storage',e=>{
+    if(ready&&!same()){ready=false;location.reload()}
+    else if(ready&&e.key===key)current()
+  });
+  addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
+  return {start,save,settings,get status(){return status}};
+})();
+
+orbitSave.start();
