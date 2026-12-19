@@ -3,7 +3,7 @@
 const $=id=>document.getElementById(id);
 const dialog=$("modal"),canvas=$("arena"),field=$("field");
 const reduced=matchMedia("(prefers-reduced-motion: reduce)");
-const PROFILE_KEY="bit-reboot-survivors-profile-1";
+
 const freshProgress=()=>({byte:0,proxy:null,packets:0,capacity:0,legacy:0,bugs:0,blue:0,wall:0});
 function unlocked(p){
   const a=p.progress;
@@ -31,10 +31,10 @@ function updateProgress(r){
 }
 const blankProfile=()=>({character:0,progress:freshProgress(),credits:90,best:0,clears:0,runs:0,sound:false,difficulty:"standard",build:structuredClone(STARTER),
   owned:{board:{"スマホ用":1},cpu:{"inter 8008":1},ram:{D0:1},drive:{"CD-ROM":1},pcie:{}}});
-function loadProfile(){
+function loadProfile(serialized){
   const profile=blankProfile();
   try{
-    const raw=JSON.parse(localStorage.getItem(PROFILE_KEY));
+    const raw=JSON.parse(serialized);
     if(!raw) return profile;
     if(typeof raw.credits==="number" && raw.credits>=0 && Number.isSafeInteger(raw.credits*2)){
       profile.credits=Math.floor(raw.credits);
@@ -76,7 +76,7 @@ function loadProfile(){
   }catch{}
   return profile;
 }
-let profile=loadProfile(),run=null,screen="home",category="cpu",paused=false,modalKind="";
+let profile=blankProfile(),run=null,screen="home",category="cpu",paused=false,modalKind="";
 let lastFrame=performance.now(),accumulator=0,lastHud=0,inputPointer=null,lastCheckpoint=0;
 let audio=null,mutedStorage=false;
 const pressed=new Set();
@@ -101,7 +101,7 @@ function button(text,action,css="secondary"){
 }
 function saveProfile(){
   try{
-    localStorage.setItem(PROFILE_KEY,JSON.stringify(profile));
+    BitSave.save(profile);
     mutedStorage=false;
   }catch{
     if(!mutedStorage) $("announcement").textContent="ブラウザに記録を保存できません";
@@ -845,5 +845,10 @@ window.addEventListener("blur",()=>{clearInput();if(screen==="battle" && !dialog
 document.addEventListener("visibilitychange",()=>{if(document.hidden){clearInput();if(screen==="battle" && !dialog.open) pauseRun();}});
 window.addEventListener("pagehide",saveRun);
 new ResizeObserver(resizeArena).observe(field);
-renderSound();showScreen("home");
-requestAnimationFrame(animate);
+BitSave.start().then(serialized=>{
+  profile=loadProfile(serialized);
+  $("difficulty").value=profile.difficulty;
+  renderSound();showScreen("home");
+  lastFrame=performance.now();
+  requestAnimationFrame(animate);
+});

@@ -5,14 +5,17 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#101822">
 <title>BIT//REBOOT</title>
-<link rel="stylesheet" href="bit-style.css?v=auto-repeat">
-<script src="bit-data.js?v=auto-repeat" defer></script>
-<script src="bit-items.js?v=auto-repeat" defer></script>
-<script src="bit-engine.js?v=auto-repeat" defer></script>
-<script src="bit-art.js?v=auto-repeat" defer></script>
-<script src="bit-app.js?v=auto-repeat" defer></script>
+<link rel="stylesheet" href="bit-style.css?v=server-save-1">
+<script src="bit-data.js?v=server-save-1" defer></script>
+<script src="bit-items.js?v=server-save-1" defer></script>
+<script src="bit-engine.js?v=server-save-1" defer></script>
+<script src="bit-art.js?v=server-save-1" defer></script>
+<script src="pico-save.js?v=server-save-1" defer></script>
+<script src="bit-save.js?v=server-save-1" defer></script>
+<script src="bit-app.js?v=server-save-1" defer></script>
 </head>
 <body>
+<div id="connecting" role="status">セーブデータを確認中…</div>
 <header class="top">
   <button id="brand" class="brand" aria-label="ホーム"><span class="brand-mark" aria-hidden="true">▣</span>BIT<span class="slash">//</span>REBOOT</button>
   <nav aria-label="ゲームメニュー">
@@ -47,10 +50,36 @@
       <p class="basic-info" id="basic-info"></p><p id="build-error" class="warning" hidden></p>
     </section>
     <section class="small-panel">
-      <h2>ローカル記録</h2>
+      <h2>プレイ記録</h2>
       <div class="record"><div><small>最高生存</small><b id="best">00:00</b></div><div><small>クリア</small><b id="clears">0</b></div><div><small>クレジット</small><b id="balance">0</b></div></div>
     </section>
   </div>
+  <section class="small-panel sync">
+    <h2>セーブデータ同期</h2>
+    <p id="save-status" role="status">保存先を確認中…</p>
+    <div id="collision" hidden>
+      <p>選ばなかった記録は上書きされます。記録の合成はできません。</p>
+      <div><button id="use-local">端末の記録を使う</button> <span id="local-info"></span></div>
+      <div><button id="use-cloud">サーバーの記録を使う</button> <span id="remote-info"></span></div>
+    </div>
+    <div class="sync-row">
+      <div id="identity" hidden>
+        <label>現在のID <input id="save-id" readonly autocomplete="off"></label>
+        <button id="copy-id">コピー</button>
+      </div>
+      <button id="retry-save" hidden>再同期</button>
+      <button id="issue-id" hidden>新規IDを発行</button>
+    </div>
+    <details>
+      <summary>別のIDに切り替える</summary>
+      <p>今のIDを控えてください。切り替えるとページを再読み込みします。データは合成されません。</p>
+      <form id="change-id" class="sync-row">
+        <input id="other-id" type="text" inputmode="numeric" autocomplete="off" placeholder="12桁のID" aria-label="切り替え先のID">
+        <button>同期先を変更</button>
+      </form>
+    </details>
+    <small>IDを知っている人は記録を読み書きできます。他の人に共有しないでください。</small>
+  </section>
 </main>
 <main id="characters" hidden>
   <div class="page-title"><div><div class="kicker" id="operator-count"></div><h1>キャラクター</h1></div><button id="characters-back" class="secondary">← 戻る</button></div>
