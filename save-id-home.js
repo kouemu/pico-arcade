@@ -1,6 +1,22 @@
 "use strict";
 
 (() => {
+  const menu = document.getElementById("save-id");
+  const summary = menu.querySelector("summary");
+  function openFromLink() {
+    if (location.hash === "#save-id") menu.open = true;
+  }
+  openFromLink();
+  window.addEventListener("hashchange", openFromLink);
+  document.addEventListener("click", event => {
+    if (menu.open && !menu.contains(event.target)) menu.open = false;
+  });
+  menu.addEventListener("keydown", event => {
+    if (event.key !== "Escape" || !menu.open) return;
+    menu.open = false;
+    summary.focus();
+  });
+
   const form = document.getElementById("save-id-form");
   const input = document.getElementById("next-save-id");
   const current = document.getElementById("current-save-id");

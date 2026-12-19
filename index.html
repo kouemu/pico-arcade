@@ -4,19 +4,13 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>PICO ARCADE | ブラウザゲーム</title>
 <meta name="description" content="ORBIT BREAK、BIT//REBOOT、Realm-Diver。スマホやPCですぐ遊べる無料のミニゲーム集。">
-<link rel="stylesheet" href="style.css"><link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="style.css?v=save-header-1"><link rel="icon" href="icon.svg">
 </head>
 <body>
-<header><div class="wrap bar"><a href="./" class="logo"><img src="icon.svg" alt="">PICO<span>ARCADE</span></a><nav><button id="home" class="active">ゲーム一覧</button><button id="saved"><i data-icon="heart"></i>お気に入り</button></nav></div></header>
-<main class="wrap">
-<section id="hero">
-<img id="banner" alt="">
-<div class="copy"><b class="pick">★　PICK UP</b><h1></h1><p id="desc"></p><a id="play"><i data-icon="play"></i>今すぐ遊ぶ</a></div>
-<div id="dots"></div><div class="arrows"><button class="circle" id="prev" aria-label="前へ">‹</button><button class="circle" id="next" aria-label="次へ">›</button></div>
-</section>
-<div class="heading"><h2><i data-icon="pad"></i><span id="sectionTitle">ゲーム一覧</span></h2><div id="filters"></div></div>
-<section id="cards"></section>
-<section id="save-id" tabindex="-1" style="margin:2.5rem 0">
+<header><div class="wrap bar"><a href="./" class="logo"><img src="icon.svg" alt="">PICO<span>ARCADE</span></a>
+<details id="save-id" class="save-menu">
+<summary>セーブデータ</summary>
+<div class="save-menu-panel">
 <h2>セーブデータ同期</h2>
 <p>現在のセーブID　<output id="current-save-id">確認中</output> <button type="button" id="copy-save-id" hidden>コピー</button></p>
 <p>別の端末では同じIDを入力してください。IDを知っている人はセーブを読み書きできます。</p>
@@ -27,7 +21,18 @@
 <button type="button" id="issue-save-id" hidden>新規発行を試す</button>
 </form>
 <p id="save-id-status" role="status"></p>
+</div>
+</details>
+<nav><button id="home" class="active">ゲーム一覧</button><button id="saved"><i data-icon="heart"></i>お気に入り</button></nav></div></header>
+<main class="wrap">
+<section id="hero">
+<img id="banner" alt="">
+<div class="copy"><b class="pick">★　PICK UP</b><h1></h1><p id="desc"></p><a id="play"><i data-icon="play"></i>今すぐ遊ぶ</a></div>
+<div id="dots"></div><div class="arrows"><button class="circle" id="prev" aria-label="前へ">‹</button><button class="circle" id="next" aria-label="次へ">›</button></div>
 </section>
+<div class="heading"><h2><i data-icon="pad"></i><span id="sectionTitle">ゲーム一覧</span></h2><div id="filters"></div></div>
+<section id="cards"></section>
+
 <footer>© PICO ARCADE</footer>
 </main>
-<script src="pico-save.js?v=save-home-1"></script><script src="save-id-home.js?v=1"></script><script src="games.js"></script><script src="app.js"></script></body></html>
+<script src="pico-save.js?v=save-home-1"></script><script src="save-id-home.js?v=2"></script><script src="games.js"></script><script src="app.js"></script></body></html>
