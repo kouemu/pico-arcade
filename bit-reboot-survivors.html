@@ -10,8 +10,8 @@
 <script src="bit-items.js?v=server-save-1" defer></script>
 <script src="bit-engine.js?v=server-save-1" defer></script>
 <script src="bit-art.js?v=server-save-1" defer></script>
-<script src="pico-save.js?v=server-save-1" defer></script>
-<script src="bit-save.js?v=server-save-1" defer></script>
+<script src="pico-save.js?v=save-home-1" defer></script>
+<script src="bit-save.js?v=save-home-1" defer></script>
 <script src="bit-app.js?v=server-save-1" defer></script>
 </head>
 <body>
@@ -62,23 +62,8 @@
       <div><button id="use-local">端末の記録を使う</button> <span id="local-info"></span></div>
       <div><button id="use-cloud">サーバーの記録を使う</button> <span id="remote-info"></span></div>
     </div>
-    <div class="sync-row">
-      <div id="identity" hidden>
-        <label>現在のID <input id="save-id" readonly autocomplete="off"></label>
-        <button id="copy-id">コピー</button>
-      </div>
-      <button id="retry-save" hidden>再同期</button>
-      <button id="issue-id" hidden>新規IDを発行</button>
-    </div>
-    <details>
-      <summary>別のIDに切り替える</summary>
-      <p>今のIDを控えてください。切り替えるとページを再読み込みします。データは合成されません。</p>
-      <form id="change-id" class="sync-row">
-        <input id="other-id" type="text" inputmode="numeric" autocomplete="off" placeholder="12桁のID" aria-label="切り替え先のID">
-        <button>同期先を変更</button>
-      </form>
-    </details>
-    <small>IDを知っている人は記録を読み書きできます。他の人に共有しないでください。</small>
+    <button id="retry-save" hidden>再同期</button>
+    <p><a href="./#save-id">ホームページでセーブIDを管理</a></p>
   </section>
 </main>
 <main id="characters" hidden>

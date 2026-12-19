@@ -1820,9 +1820,9 @@ function title(){
     <h1>ORBIT<br><em>BREAK</em></h1>
     <p>大気圏を越え、12の惑星を翔けろ。<br>15拠点で依頼を受け、愛機を仕立てて艦隊戦へ。</p>
     <div class="row"><button class="primary" id="start">出撃　▶</button>
-    <button id="hangar">格納庫</button><button id="help">操作方法</button></div><p><button id="sync">セーブデータ同期</button> <small data-cloud>${orbitSave.status}</small></p>
+    <button id="hangar">格納庫</button><button id="help">操作方法</button></div><p><button id="sync">セーブ再同期</button> <a href="./#save-id">ホームページでIDを管理</a> <small data-cloud>${orbitSave.status}</small></p>
     <p><small>${baseName(activeBase)}　 /　 ${profile.credits} CR　 /　 ${profile.kills} KILLS</small></p></section>`);
-  $('sync').onclick=orbitSave.settings;$('start').onclick=launch;$('hangar').onclick=()=>dock();$('help').onclick=()=>help(true);
+  $('sync').onclick=orbitSave.retry;$('start').onclick=launch;$('hangar').onclick=()=>dock();$('help').onclick=()=>help(true);
 }
 let engineNoise,noiseFilter;
 function startAudio(){
@@ -2230,7 +2230,7 @@ function frame(now){
 // PICO ARCADE save v1. The shared site ID is a secret, never part of a URL.
 const orbitSave=(()=>{
   const endpoint='https://222.228.43.204/v1',game='orbit-break';
-  const ID='pico.id.v1',DEVICE='pico.device.v1',attempt='pico.new.attempt.v1';
+  const ID='pico.id.v1',DEVICE='pico.device.v1';
   const valid=s=>typeof s==='string'&&/^[0-9]{12}$/.test(s);
   const revision=s=>typeof s==='string'&&/^(0|[1-9]\d*)$/.test(s);
   const lock=(key,work)=>navigator.locks?navigator.locks.request(key,work):work();
@@ -2276,22 +2276,6 @@ const orbitSave=(()=>{
       body,credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',keepalive:op==='put',signal:AbortSignal.timeout(15000)});
     if(res.status!==(op==='new'?201:200))throw Object.assign(Error(),{status:res.status});
     return res.text();
-  }
-  async function identity(retry=false,input){
-    await lock('pico.id.v1',async()=>{
-      dev=localStorage.getItem(DEVICE);
-      if(!dev){dev=crypto.randomUUID();localStorage.setItem(DEVICE,dev)}
-      if(!/^[A-Za-z0-9_-]{16,64}$/.test(dev))throw Error();
-      const old=localStorage.getItem(ID);
-      if(input){
-        if(!same()||!valid(input)||await call('sync',input)!==input||!same())throw Error();
-        localStorage.setItem(ID,input);return;
-      }
-      if(old||(!retry&&localStorage.getItem(attempt)))return;
-      localStorage.setItem(attempt,'1');
-      const fresh=await call('new');
-      if(valid(fresh)&&!localStorage.getItem(ID))localStorage.setItem(ID,fresh);
-    });
   }
   async function read(){
     try{
@@ -2369,25 +2353,10 @@ const orbitSave=(()=>{
     if(!ready||!id||busy)return;
     blocked=false;check=true;flush();
   }
-  async function settings(){
-    const input=prompt('セーブデータ同期\n現在のIDを控えてください。第三者には教えないでください。\n別の12桁のIDで切替。変更せずOKで再接続'+(!id?'・新規発行':''),id);
-    if(input===null)return;
-    if(input!==id&&!valid(input)){alert('数字12桁で入力してください');return}
-    if(input===id&&id){retry();return}
-    try{
-      save(true);await busy;
-      if(id&&entry.dirty){alert('未送信のセーブがあります。再接続してから切り替えてください。');return}
-      if(input&&!id&&entry.dirty&&!confirm('この端末の進行分を入力したIDに移行しますか？ 既存のセーブがある場合は次に選択できます。'))return;
-      if(input&&!confirm('参照先を切り替えます。セーブデータは合成されません。'))return;
-      await identity(true,input);
-      if(!localStorage.getItem(ID))throw Error();
-      ready=false;location.reload();
-    }catch(e){alert(e.status===404?'IDが存在しないか、一度も保存されていません':'接続できません。現在のデータを維持します。')}
-  }
   async function start(){
     screen('loading','<section class="panel">セーブを確認中…</section>');
     try{
-      try{await identity()}catch{}
+      dev=localStorage.getItem(DEVICE);
       id=localStorage.getItem(ID)||'';
       if(id&&!valid(id))throw Error();
       key='pico.cache.v1.'+(id||'offline')+'.'+game;
@@ -2424,7 +2393,7 @@ const orbitSave=(()=>{
     else if(ready&&e.key===key)current()
   });
   addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
-  return {start,save,settings,get status(){return status}};
+  return {start,save,retry,get status(){return status}};
 })();
 
 orbitSave.start();

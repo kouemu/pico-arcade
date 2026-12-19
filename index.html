@@ -16,6 +16,18 @@
 </section>
 <div class="heading"><h2><i data-icon="pad"></i><span id="sectionTitle">ゲーム一覧</span></h2><div id="filters"></div></div>
 <section id="cards"></section>
+<section id="save-id" tabindex="-1" style="margin:2.5rem 0">
+<h2>セーブデータ同期</h2>
+<p>現在のセーブID　<output id="current-save-id">確認中</output> <button type="button" id="copy-save-id" hidden>コピー</button></p>
+<p>別の端末では同じIDを入力してください。IDを知っている人はセーブを読み書きできます。</p>
+<form id="save-id-form">
+<label for="next-save-id">同期先のID</label>
+<input id="next-save-id" name="save-id" type="text" inputmode="numeric" pattern="[0-9]{12}" maxlength="12" required autocomplete="off">
+<button type="submit">切り替える</button>
+<button type="button" id="issue-save-id" hidden>新規発行を試す</button>
+</form>
+<p id="save-id-status" role="status"></p>
+</section>
 <footer>© PICO ARCADE</footer>
 </main>
-<script src="games.js"></script><script src="app.js"></script></body></html>
+<script src="pico-save.js?v=save-home-1"></script><script src="save-id-home.js?v=1"></script><script src="games.js"></script><script src="app.js"></script></body></html>

@@ -25,6 +25,9 @@ const PicoSave=(()=>{
       return text;
     }finally{clearTimeout(timer);}
   }
+  function ensureDevice(){
+    if(!localStorage.getItem(deviceKey)) localStorage.setItem(deviceKey,crypto.randomUUID());
+  }
   function identify(force=false){
     return lock(async()=>{
       if(!localStorage.getItem(deviceKey)) localStorage.setItem(deviceKey,crypto.randomUUID());
@@ -66,12 +69,15 @@ const PicoSave=(()=>{
     }
     return {read,write};
   }
-  function change(oldId,id){
+  function change(oldId,id,canSwitch){
     if(!validId(id)) throw error("invalid");
     return lock(async()=>{
       if(current()!==oldId) throw error("changed");
+      ensureDevice();
+      if(!canSwitch()) throw error("pending");
       const result=await request("sync",id);
       if(result!==id) throw error("invalid");
+      if(!canSwitch()) throw error("pending");
       localStorage.setItem(idKey,id);
     });
   }

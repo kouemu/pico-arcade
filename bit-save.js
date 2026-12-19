@@ -117,13 +117,10 @@ const BitSave=(()=>{
   }
   const el=id=>document.getElementById(id);
   let retryTimer,backoff=15000,missingId=false;
-  let id="",client=null,entry=null,ready=false,conflict=null,writing=null,timer,needsRead=true,changing=false;
+  let id="",client=null,entry=null,ready=false,conflict=null,writing=null,timer,needsRead=true;
   const cacheKey=()=> "pico.save.v1."+game+"."+id;
   function status(message){
     el("save-status").textContent=message;
-    el("save-id").value=id;
-    el("identity").hidden=!id;
-    el("issue-id").hidden=!!id;
     el("retry-save").hidden=!id;
     el("collision").hidden=!conflict;
     el("use-cloud").disabled=!conflict?.profile;
@@ -135,7 +132,7 @@ const BitSave=(()=>{
     if(client && !conflict && (!e.status || [429,500,503].includes(e.status))){
       clearTimeout(retryTimer);
       retryTimer=setTimeout(()=>{
-        if(ready && needsRead && !changing && !conflict && entry?.dirty) flush();
+        if(ready && needsRead && !conflict && entry?.dirty) flush();
       },backoff);
       backoff=Math.min(300000,backoff*2);
     }
@@ -226,41 +223,11 @@ const BitSave=(()=>{
     return writing;
   }
   function adoptRemote(){
-    if(!conflict?.profile || changing) return;
+    if(!conflict?.profile) return;
     entry={rev:conflict.rev,dirty:false,profile:conflict.profile,partial:!!JSON.parse(conflict.data).localCheckpoint};
     persist();location.reload();
   }
-  async function switchTo(next){
-    if(changing) return;
-    if(next!==null && !api.validId(next)){status("IDは半角数字12桁で入力してください。");return;}
-    if(conflict){status("先に使用する記録を選択してください。");return;}
-    changing=true;
-    document.body.inert=true;
-    try{
-      if(id){
-        await flush();
-        if(conflict) return;
-        if(entry.dirty){
-          if(!missingId){status("未送信の記録があります。保存を完了してから切り替えてください。");return;}
-          if(!confirm("現在の保存先が見つかりません。未送信の記録は元のIDで端末に残ります。別のIDに切り替えますか？")) return;
-        }
-      }
-      status("接続中…");
-      if(next===null) await api.identify(true);
-      else{
-        await api.change(id,next);
-        // An explicit ID switch never merges an unlinked browser's progress.
-        if(!id && !localStorage.getItem(legacy+".owner")) localStorage.setItem(legacy+".owner","unlinked");
-      }
-      location.reload();
-    }catch(e){
-      if(e.status===404) status("IDが存在しないか、一度も保存されていません");
-      else report(e);
-    }finally{changing=false;document.body.inert=false;}
-  }
   function wire(){
-    el("change-id").onsubmit=e=>{e.preventDefault();switchTo(el("other-id").value);};
-    el("issue-id").onclick=()=>switchTo(null);
     el("retry-save").onclick=async()=>{
       if(conflict) return;
       if(writing) await writing;
@@ -271,10 +238,6 @@ const BitSave=(()=>{
       if(!conflict) return;
       entry.rev=conflict.rev;entry.dirty=true;conflict=null;needsRead=false;
       persist();status("保存待ち…");flush();
-    };
-    el("copy-id").onclick=async()=>{
-      try{await navigator.clipboard.writeText(id);el("copy-id").textContent="コピー済み";}
-      catch{el("save-id").focus();el("save-id").select();}
     };
     window.addEventListener("storage",event=>{
       if(event.key===api.idKey && ready && api.current()!==id) location.reload();
@@ -290,13 +253,11 @@ const BitSave=(()=>{
     try{
       local=localStorage.getItem(legacy);
       if(!navigator.locks || !crypto.randomUUID){
-        el("change-id").hidden=true;
         status("サーバー同期にはHTTPS対応のブラウザーが必要です。");
-        el("issue-id").hidden=true;
         return local;
       }
-      id=await api.identify();
-      if(!id){status("ID未設定 ・ 既存IDを入力するか新規発行してください。");return local;}
+      id=api.current();
+      if(!id){status("端末に保存します。セーブIDはホームページで設定できます。");return local;}
       client=api.game(game,id);
       const cached=localStorage.getItem(cacheKey());
       const owner=localStorage.getItem(legacy+".owner");
