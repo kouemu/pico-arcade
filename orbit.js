@@ -2270,11 +2270,12 @@ const orbitSave=(()=>{
     return p;
   }
   async function call(op,...fields){
+    if(!same()||!/^[A-Za-z0-9_-]{16,64}$/.test(dev||''))throw Error();
     const body=[op,dev,...fields].join('\n');
     if(body.includes('\0')||new TextEncoder().encode(body).length>16600)throw Error();
     const res=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},
       body,credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',keepalive:op==='put',signal:AbortSignal.timeout(15000)});
-    if(res.status!==(op==='new'?201:200))throw Object.assign(Error(),{status:res.status});
+    if(res.status!==200)throw Object.assign(Error(),{status:res.status});
     return res.text();
   }
   async function read(){
@@ -2378,6 +2379,8 @@ const orbitSave=(()=>{
           if(!e.bad)timer=setTimeout(retry,60000);
         }
       }
+      if(id===undefined)return;
+      if(!same())return location.reload();
       profile=decode(entry.data);spec=stats(profile.load);initQuests();
       scene.remove(player);player=fighter(profile.load);
       activeBase=savedBase();courseSector=activeBase.sector;
@@ -2389,7 +2392,10 @@ const orbitSave=(()=>{
   }
   addEventListener('online',retry);
   addEventListener('storage',e=>{
-    if(ready&&!same()){ready=false;location.reload()}
+    // A homepage switch can arrive while the first get is still pending.
+    if(id!==undefined&&(!same()||localStorage.getItem(DEVICE)!==dev)){
+      ready=false;id=undefined;clearTimeout(timer);location.reload();
+    }
     else if(ready&&e.key===key)current()
   });
   addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
