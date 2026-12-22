@@ -49,7 +49,8 @@ function render(){
   if(saved&&!liked||filter!=='すべて'&&g.mobile!==(filter==='スマホ対応'))continue;
   const card=document.createElement('article');
   card.style.setProperty('--tag',g.color);
-  card.innerHTML='<a class="tile" href="'+url(g)+'"><img alt="" src="'+art(g)+'.png"><div class="info"><div><small>'+g.genre+'<em>'+(g.mobile?'PC・スマホ対応':'PC専用')+'</em></small>'+g.title+'</div><i>'+icon('arrow')+'</i></div></a><button class="fav" aria-label="'+g.title+' お気に入り">'+icon('heart')+'</button>';
+  card.innerHTML='<a class="tile" href="'+url(g)+'"><img alt="" src="'+art(g)+(g.id==='slot-slot-slot'?'-wide':'')+'.png"><div class="info"><div><small>'+g.genre+'<em>'+(g.mobile?'PC・スマホ対応':'PC専用')+'</em></small>'+g.title+'</div><i>'+icon('arrow')+'</i></div></a><button class="fav" aria-label="'+g.title+' お気に入り">'+icon('heart')+'</button>';
+  card.querySelector('.tile img').style.aspectRatio='5 / 2';
   const heart=card.querySelector('button');
   heart.classList.toggle('active',liked);
   heart.setAttribute('aria-pressed',liked);
