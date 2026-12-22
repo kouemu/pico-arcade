@@ -53,7 +53,7 @@ setInterval(()=>{if(!end)stats()},500)
 function draw(){stats();tiles.forEach((b,i)=>{
  let c=cell(ox+i%w,oy+Math.floor(i/w))
  b.style.background=c.open?'#101a30':'#334968'
- b.textContent=end&&c.bomb?'💥':c.flag?'🚩':c.open?c.n||'':''
+ b.textContent=end&&c.bomb?(!inf&&opened===w*h-total?'💣':'💥'):c.flag?'🚩':c.open?c.n||'':''
  b.style.color=['','#76caff','#65ffbb','#ff8977','#cfadff'][c.n]||'white'
 })}
 go.onclick=()=>{
