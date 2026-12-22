@@ -25,7 +25,7 @@ p{font-size:14px;line-height:1.65}#msg{color:#ffdc82;min-height:24px;margin:12px
 <p>黒い部分をマウスで探してクリック、または指でなぞって離す。ゲージが満タンで回収！<br>高い音は硬貨、金属音は空き缶、低い音はゴミ。空き缶3本で自動的に1￠に交換。</p></section>
 <section hidden id="shop"></section><section hidden id="gear"></section></article><p id="save"></p>
 <button id="retry">再同期</button> <a style="color:white" href="./">PICO ARCADE・セーブID設定</a><script src="pico-save.js"></script><script>
-const $=id=>document.getElementById(id),symbols=['🍒','🍋','🍇','🍉','🔔','⭐','💎','7'],pay=[6,7,8,9,10,12,15,21],lines=[[0,1,2],[3,4,5],[6,7,8],[0,4,8],[2,4,6]],skills=['ダブルスピン','上段ロック','中段ロック','下段ロック','センターライン','リサイクル'],prices=[0,30,45,30,120,75]
+const $=id=>document.getElementById(id),symbols=['🍒','🍋','🍇','🍉','🔔','⭐','💎','7'],pay=[6,7,8,9,10,12,15,21],lines=[[0,1,2],[3,4,5],[6,7,8],[0,4,8],[2,4,6]],skills=['ダブルスピン','上段ロック','中段ロック','下段ロック','サイドロック','リサイクル'],prices=[0,30,45,30,120,75]
 let s={c:0,p:0,n:0,b:1,g:0,e:0,own:[0],lv:Array(27).fill(0),board:[0,4,6,5,7,1,3,2,0],mute:false}
 const key='kouemu-slot-v1',statusBox=$('save')
 let clean='',owner='',base='',last='',saveTimer,sending=false,again=false,ready=false,exists=false
@@ -111,7 +111,7 @@ $('go').onclick=async()=>{
 if(busy)return
 if(s.c<s.b)return show(1)
 busy=true
-let k=armed?s.e:-1,lock=k===4?[1,4,7]:k>0&&k<4?[3*k-2]:[],sum=0,points=0
+let k=armed?s.e:-1,lock=k===4?[0,2,3,5,6,8]:k>0&&k<4?[3*k-3,3*k-1]:[],sum=0,points=0
 if(armed)s.g=0
 armed=false;s.c-=s.b
 for(let round=0;round<(k===0?2:1);round++){
@@ -140,7 +140,7 @@ if(page===3){
 box.innerHTML='<p>装備は1つ。⚡3個でスロット下のボタンを押すと次の1回に発動。初期装備は無料。</p>'
 skills.forEach((v,i)=>{
 let has=s.own.includes(i)
-row('<b>'+v+'</b><br>'+['1回分で2回転','上段中央を固定','中段中央を固定','下段中央を固定','中央列の3個を固定','外れたら全額返金'][i],s.e===i?'装備中':has?'装備':prices[i]+' pt',s.e===i||!has&&s.p<prices[i],()=>{if(!has){s.p-=prices[i];s.own.push(i)}s.e=i;armed=false})});return}
+row('<b>'+v+'</b><br>'+['1回分で2回転','上段の左右2個を固定','中段の左右2個を固定','下段の左右2個を固定','左右2列の6個を固定','外れたら全額返金'][i],s.e===i?'装備中':has?'装備':prices[i]+' pt',s.e===i||!has&&s.p<prices[i],()=>{if(!has){s.p-=prices[i];s.own.push(i)}s.e=i;armed=false})});return}
 function up(i,name,price,cap=4){
 let l=s.lv[i],cost=price*2**l
 row(name+'<br>Lv.'+l+' / '+cap,l>=cap?'MAX':cost+' pt',l>=cap||s.p<cost,()=>{s.p-=cost;s.lv[i]++})}
