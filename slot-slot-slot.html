@@ -39,7 +39,7 @@ article{background:linear-gradient(150deg,#242038,#111322);border:1px solid #615
 <section><div id="clue"><div id="trail"></div><span id="hint"></span></div><div id="grid"></div><div id="msg" aria-live="polite"></div>
 <footer><button id="minus">−</button><span id="bet"></span><button id="plus">＋</button><button id="go"></button></footer>
 <button id="skill"></button>
-<details><summary>配当表・遊び方</summary>通常スピンでラインが揃わないたびに1文字点灯。当たっても文字は残ります。LOST完成で、その時のBETのまま3回無料。ライン配当は2倍。無料中はスキル使用と文字獲得はお休みです。<br>横3本と斜め2本が対象。1ラインにつき下記の基本配当 × BET × 強化倍率（四捨五入）。複数当選は合算。<p id="odds"></p>最多絵柄の数が2〜9個で順に 2 / 4 / 8 / 16 / 32 / 64 / 128 / 256 pt × BET × 強化倍率。最多同数なら強化が高い方を採用。各マス独立に4%で⚡を獲得。3個を超えて貯められ、発動1回につき3個消費します。</details></section>
+<details><summary>配当表・遊び方</summary>通常スピンでラインが揃わないたびに1文字点灯。当たっても文字は残ります。LOST完成で、その時のBETのまま1回無料。ライン配当は2倍。無料中はスキル使用と文字獲得はお休みです。<br>横3本と斜め2本が対象。1ラインにつき下記の基本配当 × BET × 強化倍率（四捨五入）。複数当選は合算。<p id="odds"></p>最多絵柄の数が2〜9個で順に 2 / 4 / 8 / 16 / 32 / 64 / 128 / 256 pt × BET × 強化倍率。最多同数なら強化が高い方を採用。各マス独立に4%で⚡を獲得。3個を超えて貯められ、発動1回につき3個消費します。</details></section>
 <section hidden><div class="machine"><div class="shelf" id="shelf"></div>★　NIGHT SODA　 ▰ ▰ ▰</div>
 <div id="field">ここをなぞって探す</div><progress id="meter" max="100" value="0"></progress><div id="found">音が速くなったら指を離す</div>
 <button class="gold" id="back">スロットへ戻る</button>
@@ -173,12 +173,12 @@ if(free){c*=2;s.free--;if(!s.free)s.lost=0}
 else if(!wins.length&&!s.free){
  s.lost=(s.lost||0)+1
  tone([220,261.63,329.63,440][s.lost-1],'sine',.65)
- if(s.lost===4){s.free=3;unlocked=true}
+ if(s.lost===4){s.free=1;unlocked=true}
 }
 if(k===5&&!c)c=s.b
 s.c+=c;s.p+=p;sum+=c;points+=p
 draw(wins.flat(),z);trace(wins);sync()
-let title=unlocked||s.free&&!free?'LOST　／　FREE × 3':wins.length?(n===9?'ALL NINE':wins.length>=2?'MULTI LINE':c>=20*s.b?'BIG WIN':'LINE HIT')+'　×'+wins.length:k===5?'BET 返却':free?'LOST　／　'+s.free+' 回残り':'LOST　'+s.lost+' / 4'
+let title=unlocked||s.free&&!free?'LOST　／　FREE × 1':wins.length?(n===9?'ALL NINE':wins.length>=2?'MULTI LINE':c>=20*s.b?'BIG WIN':'LINE HIT')+'　×'+wins.length:k===5?'BET 返却':free?'LOST　／　'+s.free+' 回残り':'LOST　'+s.lost+' / 4'
 let result='　＋'+points+' pt'+(z.length?'　⚡＋'+z.length:'')
 if(unlocked||wins.length){
  let melody=unlocked?[220,261.63,329.63,440,523.25,659.25]:wins.length>1||n===9?[523,659,784,1047,1319,1568]:[523,659,784,1047]
