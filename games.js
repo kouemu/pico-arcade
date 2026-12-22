@@ -1,4 +1,5 @@
 const games = [
+  {id:"phrase-lab",title:"PHRASE LAB",genre:"音楽パズル",mobile:true,color:"#75f6cc",desc:"4小節ごとに音を選び、8パートの楽曲をプロデュース。全6段階のBPMに挑戦。"},
   {id:"frost-run",title:"FROST RUN",genre:"氷上パズル",mobile:true,svg:true,color:"#ffad68",desc:"キツネを滑らせ、3つの結晶を集めて出口へ。全12面、最後の3面はたった1手の余裕。"},
   {id:"beat-bastion",title:"BEAT BASTION",genre:"音楽タワーディフェンス",mobile:true,svg:true,color:"#56faff",desc:"楽器を配置してビートを刻み、迫るノイズを迎撃！拍に合わせた全体攻撃で全12ウェーブを守り抜こう。"},
   {"id":"mine-field","title":"マインスイーパー","color":"#56efc2","desc":"初手は安全。3サイズと自由設定、どこまでも続く無限盤に挑戦。","genre":"地雷探索","mobile":true,"svg":true},
