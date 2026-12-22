@@ -1,0 +1,184 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>sLot slOt SloT</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;width:min(94%,490px);background:radial-gradient(ellipse at top,#39235c,transparent 68%),#0e0c20;color:#fff6e6;font:bold 15px system-ui;text-align:center;min-height:100vh;padding:18px 0 40px}
+h1{font:italic 1000 clamp(32px,10vw,52px) Arial;letter-spacing:-2px;text-shadow:0 4px #a22868,0 0 22px #fa467b99;margin:6px 0 17px}b{color:#ffda68}em{color:#65f6de}small{font-size:11px;letter-spacing:3px;color:#c3abec}
+header,nav,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:6px}header{background:#100e22;border-radius:15px;padding:6px 10px;font-size:17px}button,select{font:inherit;border:0;border-radius:12px;background:#443568;color:white;min-height:44px;padding:7px 12px;cursor:pointer;touch-action:manipulation}button:active{transform:translateY(2px)}button:disabled{opacity:.5;cursor:default}nav{margin:14px 0}nav button,footer button{flex:1;padding:7px 3px} .on{background:#74f6db;color:#181431}article{padding:14px;border:2px solid #8564be;border-radius:24px;background:linear-gradient(#492c70,#261942);box-shadow:inset 0 3px #ffffff25,0 7px #100923}
+#grid{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;background:#180f2d;padding:8px;border-radius:17px;border:2px solid #f6af53;overflow:hidden}
+.cell{display:grid;place-items:center;position:relative;aspect-ratio:1.3;border-radius:9px;font:900 clamp(38px,12vw,64px) Arial;background:linear-gradient(#eedec8,#fffdf1 40%,#fff8da 75%,#dfc7ae);text-shadow:0 3px #0002}
+.hit{background:#ffe574;box-shadow:inset 0 0 0 4px #ff8460,0 0 16px gold}.spark:after{content:"⚡";font-size:18px;position:absolute;top:0;right:0;background:#513877;border-radius:6px}
+.roll{animation:r .13s infinite linear}@keyframes r{50%{transform:translateY(10%);filter:blur(5px)}}
+p{font-size:14px;line-height:1.65}#msg{color:#ffdc82;min-height:24px;margin:12px 0}#go,.gold{background:linear-gradient(#ffe990,#ffb441);color:#341439;box-shadow:0 4px #b85336;font-size:19px}#go{flex:2;min-height:54px}#skill{width:100%;margin:16px 0 0}#field{height:clamp(170px,30vh,270px);background:repeating-linear-gradient(#090818 0 3px,#100d22 3px 5px);touch-action:none;user-select:none;cursor:crosshair;border:3px solid #171027;border-radius:8px;display:grid;place-items:center;color:#9486b8}
+.machine{background:#e55266;border:5px solid #ff8591;border-bottom:10px solid #942d50;border-radius:12px 12px 2px 2px;padding:12px;box-shadow:inset 0 -5px #b13856}
+.shelf{background:#e3fafa;padding:9px 0;border-bottom:8px solid #5d486a;margin-bottom:12px}.can{display:inline-block;width:30px;height:48px;border-radius:6px;border-block:4px solid #adb6bf;background:linear-gradient(90deg,#0003,transparent,#fff5,#0003),var(--c);font:italic 900 12px/40px Arial;transform:rotate(-6deg);margin:0 2px;color:white;text-shadow:0 1px #0005}.row{text-align:left;padding:11px 0;border-bottom:1px solid #ffffff24;font-size:14px}.row button{flex-shrink:0}summary{cursor:pointer;padding:15px}details{font-size:13px;color:#cbbde4}#found{min-height:58px;line-height:58px}#meter{accent-color:#65f6de;width:85%}select{max-width:100%}
+</style>
+<small>★　MIDNIGHT ARCADE　★</small><h1>sLot <b>slOt</b> <em>SloT</em></h1>
+<header><b id="cash"></b><em id="pts"></em><span id="cans"></span><button id="sound" aria-label="音の切替">♪ ON</button></header>
+<nav><button>スロット</button><button>自販機</button><button>強化</button><button>スキル</button></nav>
+<article>
+<section><div id="grid"></div><div id="msg" aria-live="polite"></div>
+<footer><button id="minus">−</button><span id="bet"></span><button id="plus">＋</button><button id="go"></button></footer>
+<button id="skill"></button>
+<details><summary>配当表・遊び方</summary>横3本と斜め2本が対象。1ラインにつき下記の基本配当 × BET × 強化倍率（四捨五入）。複数当選は合算。<p id="odds"></p>最多絵柄の数が2〜9個で順に 2 / 4 / 8 / 16 / 32 / 64 / 128 / 256 pt × BET × 強化倍率。最多同数なら強化が高い方を採用。各マス独立に4%で⚡を獲得（上限3）。</details></section>
+<section hidden><div class="machine"><div class="shelf" id="shelf"></div>★　NIGHT SODA　 ▰ ▰ ▰</div>
+<div id="field">ここをなぞって探す</div><progress id="meter" max="100" value="0"></progress><div id="found">音が速くなったら指を離す</div>
+<button class="gold" id="back">スロットへ戻る</button>
+<p>黒い部分をマウスで探してクリック、または指でなぞって離す。ゲージが満タンで回収！<br>高い音は硬貨、金属音は空き缶、低い音はゴミ。空き缶3本で自動的に1￠に交換。</p></section>
+<section hidden id="shop"></section><section hidden id="gear"></section></article><p id="save"></p>
+<button id="retry">再同期</button> <a style="color:white" href="./">PICO ARCADE・セーブID設定</a><script src="pico-save.js"></script><script>
+const $=id=>document.getElementById(id),symbols=['🍒','🍋','🍇','🍉','🔔','⭐','💎','7'],pay=[6,7,8,9,10,12,15,21],lines=[[0,1,2],[3,4,5],[6,7,8],[0,4,8],[2,4,6]],skills=['ダブルスピン','上段ロック','中段ロック','下段ロック','センターライン','リサイクル'],prices=[0,30,45,30,120,75]
+let s={c:0,p:0,n:0,b:1,g:0,e:0,own:[0],lv:Array(27).fill(0),board:[0,4,6,5,7,1,3,2,0],mute:false}
+const key='kouemu-slot-v1',statusBox=$('save')
+let clean='',owner='',base='',last='',saveTimer,sending=false,again=false,ready=false,exists=false
+function valid(x){
+ const num=v=>Number.isSafeInteger(v)&&v>=0
+ return x&&['c','p','n','b','g','e'].every(k=>num(x[k]))&&x.b>=1&&x.b<=10&&x.e<6&&Array.isArray(x.own)&&x.own.includes(x.e)&&x.own.every(v=>num(v)&&v<6)&&Array.isArray(x.lv)&&x.lv.length===27&&x.lv.every(num)&&Array.isArray(x.board)&&x.board.length===9&&x.board.every(v=>num(v)&&v<8)&&typeof x.mute==='boolean'
+}
+try{
+ owner=localStorage.getItem('pico.id.v1')||''
+ let rec=JSON.parse(localStorage.getItem(key+':'+owner))
+ clean=localStorage.getItem(key+':clean:'+owner)||'';let old=rec?.state||JSON.parse(localStorage.getItem(key))
+ if(valid(old)){s=old;exists=true;base=rec?.base||'';last=JSON.stringify(s)}
+}catch{}
+function persist(){
+ try{localStorage.setItem(key+':'+owner,JSON.stringify({state:s,base}));return true}catch{return false}
+}
+function saveSlot(){
+ if(!ready||last===JSON.stringify(s))return
+ exists=true;last=JSON.stringify(s)
+ statusBox.textContent=persist()?'端末に保存済み':'端末保存に失敗'
+ clearTimeout(saveTimer);saveTimer=setTimeout(()=>upload(),800)
+}
+async function upload(force=false){
+ if(sending||busy){again=true;return}
+ sending=true;again=false
+ try{
+ if(PicoSave.current()!==owner)throw Error()
+ const id=await PicoSave.identify(force)
+ if(!id)throw Error()
+ if(!owner){owner=id;persist()}
+ const api=PicoSave.game('slot-slot-slot',id)
+ statusBox.textContent='同期中…'
+ const r=await api.read()
+ if(busy){again=true;return}
+ let data=JSON.stringify(s)
+ if(r.data&&r.data!==data&&r.rev!==base){
+ let other=JSON.parse(r.data)
+ if(!valid(other))throw Error()
+ if(!exists||clean===data||confirm('サーバーの進行（'+other.c+'￠ / '+other.p+' pt）を読み込みますか？\n端末は '+s.c+'￠ / '+s.p+' pt です。キャンセルで端末を保持します。')){
+ s=other;last=data=r.data;armed=false;draw();show(0)
+ }else if(!confirm('サーバーをこの端末の進行で上書きしますか？')){statusBox.textContent='同期保留中';return}
+ }
+ base=r.data===data?r.rev:await api.write(r.rev,data)
+ exists=true
+ clean=data;localStorage.setItem(key+':clean:'+owner,data)
+ statusBox.textContent=persist()?'サーバー保存済み':'サーバー保存済み・端末保存失敗'
+ }catch(e){statusBox.textContent=e.status===409?'別端末で更新されました。再同期してください':persist()?'端末保存のみ・接続またはIDを確認':'保存できません'}
+ finally{sending=false;if(again&&!busy)setTimeout(()=>upload(),300)}
+}
+$('retry').onclick=()=>upload(true)
+window.addEventListener('online',()=>upload())
+let audio,busy=false,armed=false,sel=0,page=0
+function unlock(){try{audio??=new (window.AudioContext||window.webkitAudioContext)();audio.resume()}catch{}}
+document.addEventListener('pointerdown',unlock)
+function tone(f,type='sine',t=.12,d=0){
+if(!audio||s.mute)return
+let o=audio.createOscillator(),v=audio.createGain(),a=audio.currentTime+d
+o.type=type;o.frequency.value=f;v.gain.setValueAtTime(.055,a);v.gain.exponentialRampToValueAtTime(.0001,a+t);o.connect(v).connect(audio.destination);o.start(a);o.stop(a+t)}
+const max=()=>10+5*s.lv[2],weight=i=>10+3*s.lv[3+i],total=()=>symbols.reduce((a,_,i)=>a+weight(i),0)
+function sync(){
+$('cash').textContent=s.c+'￠';$('pts').textContent=s.p+' pt';$('cans').textContent='🥫 '+s.n+'/3';$('sound').textContent=s.mute?'♪ OFF':'♪ ON'
+$('bet').innerHTML='BET<br>'+s.b+'￠'
+$('minus').disabled=busy||s.b<=1;$('plus').disabled=busy||s.b>=max()
+$('go').disabled=busy;$('go').textContent=busy?'・・・':s.c<s.b?'自販機へ':'SPIN ▶'
+$('skill').disabled=busy||s.g<3;$('skill').className=armed?'on':''
+$('skill').textContent='⚡ '+s.g+'/3　'+skills[s.e]+(armed?' ・解除':s.g===3?' ・使う':'')
+$('odds').innerHTML=symbols.map((x,i)=>x+' '+pay[i]+'￠　'+(100*weight(i)/total()).toFixed(2)+'%').join('<br>')
+saveSlot()}
+$('sound').onclick=()=>{s.mute=!s.mute;sync();tone(660)}
+$('minus').onclick=()=>{s.b--;sync()};$('plus').onclick=()=>{s.b++;sync()}
+$('skill').onclick=()=>{armed=!armed;sync()}
+function show(i){if(busy)return;stopScan();page=i;document.querySelectorAll('section').forEach((x,j)=>x.hidden=i!==j);document.querySelectorAll('nav button').forEach((x,j)=>x.className=i===j?'on':'');if(i===2||i===3)shop();if(!i)$('msg').textContent=s.c<s.b?'自販機の下で硬貨を探そう！':'横・斜めの5ラインで当たり';sync()}
+document.querySelectorAll('nav button').forEach((x,i)=>x.onclick=()=>show(i));$('back').onclick=()=>show(0)
+function draw(h=[],z=[],rolling=[]){$('grid').innerHTML=s.board.map((v,i)=>'<div style="color:#e62f52" class="cell '+(h.includes(i)?'hit ':'')+(z.includes(i)?'spark ':'')+(rolling.includes(i)?'roll':'')+'">'+symbols[v]+'</div>').join('')}
+function pick(){let r=Math.random()*total();for(let i=0;i<8;i++)if((r-=weight(i))<0)return i;return 7}
+function score(board,b){
+let wins=lines.filter(l=>l.every(j=>board[j]===board[l[0]])),c=0
+for(let l of wins){let i=board[l[0]];c+=Math.round(pay[i]*b*(1+.05*s.lv[0]+.1*s.lv[11+i]))}
+let counts=symbols.map((_,i)=>board.filter(x=>x===i).length),n=Math.max(...counts),bonus=Math.max(...counts.map((x,i)=>x===n?s.lv[19+i]:0))
+return {wins,c,p:Math.round(2**(n-1)*b*(1+.15*s.lv[1]+.25*bonus)),n}}
+const wait=t=>new Promise(resolve=>setTimeout(resolve,t))
+$('go').onclick=async()=>{
+if(busy)return
+if(s.c<s.b)return show(1)
+busy=true
+let k=armed?s.e:-1,lock=k===4?[1,4,7]:k>0&&k<4?[3*k-2]:[],sum=0,points=0
+if(armed)s.g=0
+armed=false;s.c-=s.b
+for(let round=0;round<(k===0?2:1);round++){
+sync();$('msg').textContent=round?'FREE SPIN':'GOOD LUCK !'
+let next=s.board.map((v,i)=>lock.includes(i)?v:pick()),z=[]
+for(let t=0;t<12;t++){
+let roll=[]
+s.board=next.map((v,i)=>{if(lock.includes(i)||t>=5+i%3*3)return v;roll.push(i);return Math.floor(Math.random()*8)})
+draw(lock,[],roll);if(t%3===2)tone(260+t*42,'triangle');await wait(60)}
+next.forEach((_,i)=>{if(Math.random()<.04){z.push(i);s.g=Math.min(3,s.g+1)}})
+let {wins,c,p,n}=score(next,s.b)
+if(k===5&&!c)c=s.b
+s.c+=c;s.p+=p;sum+=c;points+=p
+draw(wins.flat(),z);sync()
+$('msg').textContent=(wins.length?wins.length+' LINE！ ':n+'個 ')+'+'+sum+'￠　+'+points+' pt'+(round?'（計）':'')
+if(wins.length)[523,659,784,1047].forEach((f,i)=>tone(f,'triangle',.4,i*.1));else if(z.length)tone(1100)
+if(k===0&&!round)await wait(900)
+}
+busy=false;sync();if(again)upload()}
+function shop(){
+let box=$(page===2?'shop':'gear')
+box.innerHTML=''
+function row(label,action,disabled,fn){
+let r=document.createElement('div'),btn=document.createElement('button');r.className='row';r.innerHTML='<span>'+label+'</span>';btn.textContent=action;btn.disabled=disabled;btn.onclick=()=>{fn();tone(830);sync();shop()};r.append(btn);box.append(r)}
+if(page===3){
+box.innerHTML='<p>装備は1つ。⚡3個でスロット下のボタンを押すと次の1回に発動。初期装備は無料。</p>'
+skills.forEach((v,i)=>{
+let has=s.own.includes(i)
+row('<b>'+v+'</b><br>'+['1回分で2回転','上段中央を固定','中段中央を固定','下段中央を固定','中央列の3個を固定','外れたら全額返金'][i],s.e===i?'装備中':has?'装備':prices[i]+' pt',s.e===i||!has&&s.p<prices[i],()=>{if(!has){s.p-=prices[i];s.own.push(i)}s.e=i;armed=false})});return}
+function up(i,name,price,cap=4){
+let l=s.lv[i],cost=price*2**l
+row(name+'<br>Lv.'+l+' / '+cap,l>=cap?'MAX':cost+' pt',l>=cap||s.p<cost,()=>{s.p-=cost;s.lv[i]++})}
+up(0,'全配当 ＋5% / Lv',60,3);up(1,'全スロットpt ＋15% / Lv',35);up(2,'BET上限 ＋5（現在 '+max()+'）',90)
+let choice=document.createElement('select');choice.innerHTML=symbols.map((x,i)=>'<option>'+x+'　出現率 '+(100*weight(i)/total()).toFixed(2)+'%</option>').join('');choice.selectedIndex=sel;choice.onchange=()=>{sel=choice.selectedIndex;shop()};choice.style.marginTop='14px';box.append(choice)
+up(3+sel,'抽選の重み ＋3（現在 '+weight(sel)+'）',55,3);up(11+sel,'絵柄配当 ＋10% / Lv',40);up(19+sel,'最多時pt ＋25% / Lv',20)}
+const can=i=>'<span class="can" style="--c:'+['#f34a48','#279ce5','#519942','#513537','#f89c18','#945adb'][i]+'">'+['POP','ICE','茶','珈琲','O!','G'][i]+'</span>'
+$('shelf').innerHTML=Array.from({length:6},(_,i)=>can(i)).join('')
+const field=$('field'),rand=n=>Math.floor(Math.random()*n)
+function item(i){return {x:(i%3+.24+.52*Math.random())/3,y:(Math.floor(i/3)+.26+.48*Math.random())/2,t:i===0||i===4?0:i===2?1:i===5?2+rand(3):rand(5)}}
+let items=Array.from({length:6},(_,i)=>item(i)),timer,near,dist,active=null
+function stopScan(){clearTimeout(timer);timer=null;active=null;$('meter').value=0}
+function ping(){
+let t=items[near].t
+tone([1350,470,115,170,235][t],['sine','triangle','sawtooth','triangle','square'][t],.075)
+if(t===1)tone(711,'triangle',.09,.035)
+timer=setTimeout(ping,dist<=.115?95:150+dist*850)}
+function scan(e){
+let r=field.getBoundingClientRect(),x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height
+let ds=items.map(o=>Math.hypot(o.x-x,(o.y-y)*r.height/r.width)),old=near,prev=dist
+dist=Math.min(...ds);near=ds.indexOf(dist)
+$('meter').value=Math.min(100,Math.max(0,146-dist*400))
+field.textContent=dist<.115?'●　回収できる！':'＋　＋　＋'
+if(!timer||old!==near||prev>=.115&&dist<.115){clearTimeout(timer);ping()}}
+field.onpointerdown=e=>{if(!e.isPrimary)return;active=e.pointerId;field.setPointerCapture(active);scan(e)}
+field.onpointermove=e=>{if(e.isPrimary&&(e.pointerType==='mouse'||active===e.pointerId))scan(e)}
+field.onpointerleave=()=>{if(active===null)stopScan()}
+field.onpointercancel=stopScan
+field.onpointerup=e=>{
+if(e.pointerId!==active)return
+scan(e);stopScan()
+if(dist>=.115){$('found').textContent='もう少し近づこう';return}
+let t=items[near].t,result
+if(!t){let c=2+rand(4);s.c+=c;result='🪙　硬貨 ＋'+c+'￠'}
+else if(t===1){result=can(rand(6))+'　空き缶';if(++s.n===3){s.n=0;s.c++;result+=' → ＋1￠'}}
+else{let p=[1,2,5][t-2];s.p+=p;result=['紙くず','ボトルキャップ','古いチケット'][t-2]+' ＋'+p+' pt'}
+$('found').innerHTML=result;field.textContent='次の落とし物を探す'
+items.splice(near,1);if(!items.length)items=Array.from({length:6},(_,i)=>item(i))
+tone(880,'sine',.19,.08);sync()}
+draw();show(0);ready=true;upload()
+</script></html>
