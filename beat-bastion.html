@@ -1,0 +1,140 @@
+<!doctype html><html lang="ja"><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1"><title>BEAT BASTION | PICO ARCADE</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:850px;padding:12px;background:radial-gradient(ellipse at top,#261544,transparent 70%),#090919;color:#faf6ff;font: bold 14px system-ui}header,nav,footer,section{display:flex;align-items:center;gap:8px;justify-content:space-between}a,small,footer{color:#aea9cd;font-size:12px;text-decoration:none}h1{font:italic 1000 clamp(19px,5vw,35px) Arial;letter-spacing:-1px;margin:10px 0;text-shadow:2px 2px #952887}span{color:#56faff}button{cursor:pointer;font:inherit;background:#211e3c;color:white;border:1px solid #474065;border-radius:10px;padding:11px;touch-action:manipulation}button:hover{filter:brightness(1.2)}button:disabled{opacity:.5;cursor:default}canvas{width:100%;display:block;border-radius:16px;border:1px solid #4e4077;touch-action:manipulation}nav{padding:10px 3px;font:900 clamp(13px,3.5vw,19px) monospace}section button{flex:1;color:var(--c);padding:10px 0}button.on{border-color:currentColor;box-shadow:inset 0 -3px currentColor;background:#302954}small{display:block;margin-top:4px}#hint{margin:10px 0;min-height:22px;font-size:13px;color:#f6d991}#tap{flex:2;border-color:#60ebff;color:#60ebff}#go{flex:1.3;background:#62f4e2;color:#09102a}section,footer{margin:10px 0}footer button,header button{padding:7px;font-size:12px}details{color:#c1bbde;font-size:13px;line-height:1.9}summary{cursor:pointer}@media(max-width:550px){body{padding:8px}section{gap:5px}small{font-size:10px}button{font-size:12px}footer{font-size:10px}header a{font-size:10px}}
+</style>
+<header><a href="./">‹ ARCADE</a><h1>BEAT <span>BASTION</span></h1><button id=sound>♫ ON</button></header>
+<nav><b id=wave></b><span id=bpm></span><b style="color:#ff7699" id=life></b><b style="color:#ffdb76" id=cash></b></nav>
+<canvas id=map width=1600 height=920></canvas>
+<div id=hint>セーブを確認中…</div>
+<section id=shop></section>
+<section><button id=tap>♪ BEAT  /  Space</button><button id=go disabled>準備中</button></section>
+<footer><b id=best></b><b id=statusText></b><button id=reset>最初から</button></footer>
+<details><summary>遊び方・セーブについて</summary>楽器を選び、＋に配置。左から来るノイズを右のコアに届く前に倒そう。配置済みの楽器を再度押すと強化・売却できます。戦闘中も配置可能。<br>LEAD は毎拍単体攻撃、BASS は2拍ごとに範囲攻撃、BELL は毎拍敵を減速。4・8・12面はボス登場。<br>下の光が中央に重なる瞬間に BEAT を押すと全体攻撃。連続成功で最大8コンボまで威力アップ。<br>開戦時の配置とクリア結果を自動保存。戦闘中に閉じるとそのウェーブの開始前から再開します。クラウド同期にはホームのセーブIDを使用します。</details>
+<script src="pico-save.js"></script><script>
+const $=id=>document.getElementById(id),ctx=map.getContext('2d'),c=ctx
+c.scale(2,2)
+const colors=['#56faff','#ff70bb','#c49aff'],names=['LEAD','BASS','BELL'],cost=[40,65,50],range=[145,124,153]
+const path=[[0,159],[186,159],[236,209],[236,308],[276,348],[386,348],[431,303],[431,150],[470,111],[582,111],[623,152],[623,294],[660,331],[755,331]]
+const pads=[[92,236],[160,84],[318,193],[324,269],[492,244],[539,182],[547,338],[705,212],[167,333]]
+const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1])
+let lengthSum=0
+for(let i=1;i<path.length;i++)lengthSum+=dist(path[i-1],path[i])
+function pos(d){for(let i=1;i<path.length;i++){let a=path[i-1],b=path[i],l=dist(a,b);if(d<=l)return a.map((x,j)=>x+(b[j]-x)*d/l);d-=l}return path.at(-1)}
+let fresh=()=>({w:1,hp:12,m:125,t:pads.map(()=>null),score:0,record:0,end:''})
+let s=fresh(),ready=false,mode=0,sel=0,focusPad=-1,enemies=[],fx=[],beat=0,phase=0,lastTap=-2,combo=0,flash='',until=0,muted=false,ac,owner='',api,rev,dirty=false,snapshot,writing=false
+const key=()=> 'bastion.v1.'+owner
+function sync(){if(!api||writing||!dirty)return
+ writing=true;dirty=false;let data=snapshot
+ statusText.textContent='同期中'
+ api.write(rev,data).then(v=>{rev=v;writing=false;try{localStorage.setItem(key()+'.rev',v)}catch{}statusText.textContent='☁ 同期済み';sync()}).catch(()=>{writing=false;api=null;statusText.textContent='同期失敗・端末のみ'})}
+function save(){try{localStorage.setItem(key(),JSON.stringify(s));statusText.textContent='端末保存'}catch{statusText.textContent='保存不可'}snapshot=JSON.stringify(s);dirty=true;sync()}
+async function init(){
+ try{owner=PicoSave.current();if(!owner)owner=await PicoSave.identify()||''}catch{}
+ try{let local=localStorage.getItem(key());if(local)s=JSON.parse(local)
+ statusText.textContent='端末保存'
+ if(owner){let server=PicoSave.game('beat-bastion',owner),r=await server.read();rev=r.rev
+ if(r.data&&local!==r.data&&local&&localStorage.getItem(key()+'.rev')===rev){api=server;save()}
+ else{if(r.data){s=JSON.parse(r.data);localStorage.setItem(key(),r.data)}
+ localStorage.setItem(key()+'.rev',rev);api=server;statusText.textContent='☁ 接続済み'}}
+ }catch{statusText.textContent='オフライン・端末のみ'}
+ ready=true;ui()}
+function tempo(){return 104+4*s.w}
+function ui(msg){
+ wave.textContent='WAVE '+String(s.w).padStart(2,'0')+'/12';life.textContent='♥ '+s.hp;cash.textContent='◆ '+s.m;bpm.textContent=tempo()+' BPM'
+ best.textContent='SCORE '+s.score+'  /  BEST '+Math.max(s.record,s.score)
+ go.disabled=!ready;go.textContent=s.end?'もう一度':mode===1?'Ⅱ  停止':mode===2?'▶  再開':'▶  開戦'
+ hint.textContent=msg||s.end||(mode===1?'光が中央で重なる瞬間に BEAT！':'楽器を選んで ＋ に配置 → 開戦'+(s.w%4===0?'　⚠ BOSS':''))
+ shop.replaceChildren()
+ function button(title,sub,col,fn,on=false){let b=document.createElement('button');b.style.setProperty('--c',col);b.innerHTML=title+'<small>'+sub+'</small>';b.classList.toggle('on',on);b.onclick=fn;shop.append(b)}
+ let t=s.t[focusPad]
+ if(t){let price=cost[t.k]*t.l,refund=Math.floor(t.p*.7)
+ button(t.l===3?'MAX':'強化 ◆'+price,names[t.k]+' Lv.'+t.l,colors[t.k],()=>{if(t.l===3)return;if(s.m<price)return ui('◆ が足りません');t.l++;t.p+=price;s.m-=price;edit()})
+ button('売却','+◆'+refund,'#ffa0a0',()=>{s.m+=refund;s.t[focusPad]=null;edit()})
+ button('戻る','楽器選択','white',()=>{focusPad=-1;ui()})
+ }else names.forEach((n,i)=>button(n+' '+cost[i],['単体・毎拍','範囲・2拍','減速・毎拍'][i],colors[i],()=>{sel=i;ui()},sel===i))
+}
+function edit(){focusPad=-1;if(!mode)save();ui()}
+function audio(){if(muted)return;try{ac??=new AudioContext();ac.resume()}catch{}}
+function tone(f,type,d,v,to=f){if(!ac||muted)return;let a=ac.currentTime,o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,a);o.frequency.exponentialRampToValueAtTime(to,a+d);g.gain.setValueAtTime(.0001,a);g.gain.linearRampToValueAtTime(v,a+.006);g.gain.exponentialRampToValueAtTime(.0001,a+d);o.connect(g).connect(ac.destination);o.start();o.stop(a+d)}
+sound.onclick=()=>{muted=!muted;sound.textContent=muted?'♫ OFF':'♫ ON';audio()}
+map.onclick=e=>{if(!ready||s.end)return;let r=map.getBoundingClientRect(),i=pads.findIndex(p=>dist(p,[(e.clientX-r.left)*800/r.width,(e.clientY-r.top)*460/r.height])<38)
+ if(i<0||s.t[i]){focusPad=i;return ui()}
+ if(s.m<cost[sel])return ui('◆ が足りません。別の楽器を選んでください')
+ audio();tone(440*2**(sel/4),'sine',.3,.07);s.m-=cost[sel];s.t[i]={k:sel,l:1,p:cost[sel]};edit()}
+function restart(){s={...fresh(),record:Math.max(s.score,s.record)};mode=phase=beat=0;enemies=[];fx=[];edit()}
+reset.onclick=()=>{if(ready&&confirm('最高点を残して最初から始めますか？'))restart()}
+go.onclick=()=>{audio();if(s.end)return restart()
+ if(!mode){if(!s.t.some(Boolean))return ui('まず ＋ に楽器を置いてください');save();beat=combo=phase=0;lastTap=-2;mode=1;tick()}
+ else mode=3-mode
+ ui()}
+document.onvisibilitychange=()=>{if(document.hidden&&mode===1){mode=2;ui()}}
+const count=()=>8+2*s.w
+function tick(){
+ let root=110*2**([0,-4,3,-2][Math.floor(beat/4)%4]/12)
+ tone(165,'sine',.21,.21,39);tone(root,'triangle',.32,.06);tone(beat%2?6120:4290,'square',.045,.009)
+ if(beat%4===0)for(let n of [0,7,beat%16?4:3])tone(root*2*2**(n/12),'sine',1.5,.026)
+ if(beat<count()){let boss=s.w%4===0&&beat===count()-1,fast=!boss&&beat%5===3,h=(14+s.w*5+s.w*s.w*1.42)*(boss?6:fast?.72:1)
+ enemies.push({d:0,h,max:h,boss,fast,slow:0})}
+ s.t.forEach((t,i)=>{if(!t||t.k===1&&beat%2)return
+ let k=t.k,p=pads[i],a=enemies.filter(e=>e.h>0&&dist(p,pos(e.d))<=range[k]).sort((x,y)=>y.d-x.d)[0]
+ if(!a)return
+ let q=pos(a.d);fx.push({p,q,k,time:.27})
+ tone(root*[4,1,8][k]*2**([0,7,12,7,3,10,7,12][(beat+i)%8]/12),['triangle','sawtooth','sine'][k],k===2?.6:.24,.048)
+ if(k===2)a.slow=2
+ for(let e of enemies)if(e===a||k===1&&dist(q,pos(e.d))<92)e.h-=[13,16,8][k]*[0,1,1.9,3.2][t.l]
+ })
+}
+function strike(){if(mode!==1)return;let n=beat+Math.round(phase);if(n===lastTap)return;lastTap=n
+ if(Math.min(phase,1-phase)<.19){combo=Math.min(8,combo+1);flash='PERFECT ×'+combo;for(let e of enemies)e.h-=1+combo*.23;tone(880,'sine',.13,.055)}
+ else{combo=0;flash='MISS'}until=performance.now()+280}
+tap.onpointerdown=strike;document.onkeydown=e=>{if(e.code==='Space'){e.preventDefault();if(!e.repeat)strike()}}
+function update(dt){
+ phase+=dt;if(phase>=1){phase--;beat++;if(beat-lastTap>1)combo=0;tick()}
+ enemies=enemies.filter(e=>{if(e.h<=0){s.m+=2;s.score+=100*s.w+combo*5;return false}
+ e.d+=dt*(42+s.w*2)*(e.fast?1.5:e.boss?.78:1)*(e.slow>0?.54:1);e.slow-=dt
+ if(e.d>=lengthSum){s.hp=Math.max(0,s.hp-(e.boss?5:1));return false}return true})
+ if(!s.hp||beat>=count()&&!enemies.length){mode=0;phase=0;focusPad=-1;s.record=Math.max(s.score,s.record)
+ if(!s.hp)s.end='GAME OVER';else if(s.w===12)s.end='ALL CLEAR';else{s.w++;s.m+=38}
+ save();ui(s.end||'WAVE CLEAR　◆ +38　次の配置を準備しよう')}
+}
+
+function line(points,col,w){c.beginPath();for(let [x,y] of points)c.lineTo(x,y);c.strokeStyle=col;c.lineWidth=w;c.stroke()}
+function circle([x,y],r,col,w=0){c.beginPath();c.arc(x,y,r,0,7);if(w){c.strokeStyle=col;c.lineWidth=w;c.stroke()}else{c.fillStyle=col;c.fill()}}
+function label(str,[x,y],col,size){c.fillStyle=col;c.font='900 '+size+'px monospace';c.textAlign='center';c.textBaseline='middle';c.fillText(str,x,y)}
+let grad=c.createLinearGradient(0,0,0,460);['#17143f','#642770','#281952','#0a0e29','#080b1e'].forEach((v,i)=>grad.addColorStop(i/4,v));c.fillStyle=grad;c.fillRect(0,0,800,460)
+for(let i=1;i<125;i++)circle([i*137%800,i*i%116],i%3*.6,'#ffffff91')
+for(let i=0;i<106;i+=5){let r=Math.sqrt(54**2-(i-53)**2);line([[392-r,i+18],[392+r,i+18]],i<45?'#ffca87':'#ff74a6',i<45?6:3)}
+for(let i=0;i<41;i++){let h=36+i*i%70;c.fillStyle='#20153f';c.fillRect(i*20,178-h,21,h);for(let j=8;j<h;j+=13){c.fillStyle='#71346c';c.fillRect(i*20+4,178-j,5,3)}}
+for(let i=-20;i<=20;i++)line([[400+18*i,178],[400+i*75,410]],'#52397877',1)
+for(let i=0;i<15;i++)line([[0,178+i*i*1.2],[800,178+i*i*1.2]],'#60418a66',1)
+c.lineJoin='round';c.shadowColor='#ce46ff';c.shadowBlur=18;line(path,'#c578ff',42);c.shadowBlur=0;line(path,'#281f53',37)
+for(let d=24;d<lengthSum;d+=22)circle(pos(d),2,'#8260bd')
+const bg=document.createElement('canvas');bg.width=1600;bg.height=920;bg.getContext('2d').drawImage(map,0,0)
+let prev=performance.now()
+function frame(now){let dt=Math.min(.1,(now-prev)/1000);prev=now
+ if(mode===1)update(dt*tempo()/60)
+ c.drawImage(bg,0,0,800,460)
+ let pulse=mode?1-phase:0
+ label('IN ▶',[38,126],'#ff8bb9',18)
+ if(focusPad>=0){circle(pads[focusPad],range[s.t[focusPad].k],'#ffffff17');circle(pads[focusPad],range[s.t[focusPad].k],'#ffffff80',2)}
+ pads.forEach((p,i)=>{let t=s.t[i],col=t?colors[t.k]:'#b2a4ef'
+ circle(p,29,'#10112f');circle(p,29,col,2)
+ if(!t)return label('+',p,col,31)
+ circle(p,23+pulse*3,col,2)
+ for(let j=-2;j<=2;j++){let h=4+Math.abs(Math.sin(i+j*2+phase*3))*10;line([[p[0]+6*j,p[1]-h],[p[0]+6*j,p[1]+h]],col,4)}
+ label('•'.repeat(t.l),[p[0],p[1]+37],col,20)})
+ let core=path.at(-1);circle(core,31+pulse*4,'#50ffe4',3);circle(core,27,'#0d1836');label('♥',core,'#50ffe4',34)
+ for(let e of enemies){let [x,y]=pos(e.d),r=e.boss?23:15,col=e.slow>0?'#bd92ff':e.fast?'#ffba64':'#ff527b'
+ c.fillStyle=col;c.save();c.translate(x,y);c.rotate(.785);c.fillRect(-r*.8,-r*.8,r*1.6,r*1.6);c.restore();label(e.boss?'Ω':'••',[x,y],'#210e38',18);c.fillRect(x-r,y-r-7,2*r*e.h/e.max,4)}
+ fx=fx.filter(f=>{f.time-=dt;if(f.time<=0)return false;c.globalAlpha=f.time/.27;line([f.p,f.q],colors[f.k],4);circle(f.q,(1-c.globalAlpha)*(f.k===1?92:24),colors[f.k],3);c.globalAlpha=1;return true})
+ c.fillStyle='#0d1028';c.fillRect(0,401,800,60)
+ for(let i=0;i<4;i++)circle([35+i*24,431],7,i===beat%4?'#56faff':'#473966')
+ line([[150,431],[650,431]],'#564a86',3);circle([400,431],15+5*pulse,'#fff',2)
+ for(let sign of [-1,1])for(let j=0;j<2;j++)circle([400+sign*126*(j+1-phase),431],9,'#56faff')
+ label('×'+combo,[733,431],'#ffda83',23)
+ if(now<until)label(flash,[400,385],'#fff',22)
+ if(mode===2||s.end){c.fillStyle='#09091bbc';c.fillRect(0,0,800,460);label(s.end||'PAUSED',[400,230],'#fff',52)}
+ if(mode===1){life.textContent='♥ '+s.hp;cash.textContent='◆ '+s.m;best.textContent='SCORE '+s.score+' / BEST '+Math.max(s.record,s.score)}
+ requestAnimationFrame(frame)}
+init();requestAnimationFrame(frame)
+</script></html>
