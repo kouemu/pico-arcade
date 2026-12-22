@@ -1,0 +1,98 @@
+<!doctype html><html lang=ja><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1"><title>FROST RUN | PICO ARCADE</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#224c70,transparent 65%),#090f25;color:#edfaff;font: bold 14px system-ui;text-align:center;min-height:100vh}main{width:min(94vw,55vh,490px);margin:auto;padding:12px 0}nav,section{display:flex;justify-content:space-between;align-items:center;gap:6px}a,small{color:#89f7e5;text-decoration:none}h1{font:italic 1000 36px Arial;margin:12px;letter-spacing:-2px}span{color:#ffae68}button,select{background:#203956;color:white;border:1px solid #547697;border-radius:10px;font:inherit;padding:10px;cursor:pointer;touch-action:manipulation}button{flex:1}button:hover{background:#365a7f}#board{margin:12px 0;position:relative;aspect-ratio:1;display:grid;grid-template-columns:repeat(9,1fr);background:#366493;border-radius:16px;overflow:hidden;touch-action:none;user-select:none;box-shadow:0 14px 32px #050c2066}i{display:grid;place-items:center;background:linear-gradient(140deg,#acf5ff,#71bbdf);border:1px solid #ffffff44;font:900 min(6vw,3.6vh) Arial;color:#ffda45;text-shadow:0 2px #a04f20,0 0 5px #ff7922}i.w{background:linear-gradient(135deg,#345686,#17254c);border:2px solid #122040;border-top:5px solid #517fab;border-radius:6px;box-shadow:inset 0 -5px #101e40}i.g{background:#514887;color:white;text-shadow:none}i.open{background:#088375}svg{position:absolute;width:11.111%;height:11.111%;filter:drop-shadow(0 3px 2px #26325688);transition:transform .14s ease-out}p{line-height:1.6;margin:9px 0;font-size:13px}#msg{color:#ffdf87}#next{background:#ffac61;color:#221831;width:100%;margin-bottom:8px}footer{color:#a1bfd9;font-size:12px;margin-top:12px}
+</style><main><nav><a href="./">‹ PICO ARCADE</a><small id=cloud>サーバー接続中</small></nav>
+<h1>FROST <span>RUN</span></h1>
+<section><select id=level aria-label="ステージ"></select><b id=count></b><span id=best></span></section>
+<div id=board></div>
+<div id=msg aria-live=polite></div><p>壁まで滑って ◆ を3つ集め、出口 ◎ に止まろう。<br>スワイプ・矢印キー・盤面の行きたい方向をタップ</p>
+<button hidden id=next>次のステージへ →</button>
+<section><button id=undo>↶ 1手戻す</button><button id=reset>やり直す</button><button id=hint>ヒント</button></section><footer id=total></footer></main>
+<script src="pico-save.js?v=save-home-1"></script><script>
+function slide(b,s,d){
+ let p=s%81,m=s/81|0,q;
+ while(b[q=p+d]&&b[q]!='#'){
+ p=q;if('123'.includes(b[p]))m|=1<<(b[p]-1)
+ }
+ return p+81*m
+}
+const dirs=[-9,-1,1,9];
+function solve(b){
+ let a=[b.indexOf('S')],seen=new Set(a),goal=b.indexOf('G')+567;
+ for(let i=1;a.length;i++){
+ let next=[];
+ for(let s of a)for(let d of dirs){let t=slide(b,s,d);if(t===goal)return i;if(!seen.has(t)){seen.add(t);next.push(t)}}
+ a=next
+ }
+}
+
+const levels=["##########......G##.#....2##.....#.##..13...###..#...##....S..##.#.....##########","##########..2....##3..S.#.##.#..#..###......##..###..##.......##.#.1..G##########","###########.#...###..G###.##2.....S##.......##.#3.######1.##..##..#..############","##########.G...#.##S.#.#..##..###21##...#...###..3...##......###.#....###########","##########..#.G#####...1..##.....#.##.......##....3..##S##.##.###.#..2.##########","###########..S#.G##...1.#.##..#....##...2..#####..#..##...#.#.##3......##########","##########..#...###....S13##.#..#..###.....###2.#..#.##......G##.#..#..##########","##########.#.....##....#..##.#.###3##...##.###21G....##..#...S##..#..############","##########.#...####3##2...##.S..#..##...##..##...#.G###.....#.##1.#....##########","##########.......##.#..#.G##....1.###..3#...##..S....##.....####.2.....##########","##########..G##..##.#..#.1###..S...##.......##...#..###3#...#2####.....##########","###########...##.##.......###G1.#..##.##.2..##......###.......##3.#.S..##########"],$=id=>document.getElementById(id),board=$('board'),level=$('level');
+let n,b,s,h,cap,won,records=[],api,writing=false,dirty=false;
+levels.forEach((_,i)=>level.add(new Option('STAGE '+String(i+1).padStart(2,'0'),i)));
+function start(i){
+ n=+i;level.value=n;b=levels[n];s=b.indexOf('S');h=[];cap=5+n+[4,3,2,1][n/3|0];
+ board.innerHTML=b.split('').map(c=>'<i class="'+(c=='#'?'w':'')+'"></i>').join('')+'<svg viewBox="-3 -3 54 54"><path fill="#ff773e" d="M4 2L19 11H29L44 2V24L48 30L24 46L0 30L4 24Z"/><path fill="#492444" d="M8 9L15 14L8 19M40 9L33 14L40 19"/><path fill="#fff4d9" d="M0 30L13 29L24 36L35 29L48 30L24 46Z"/><path fill="#271537" d="M13 22h5v7h-5zM30 22h5v7h-5zM19 34h10l-5 6Z"/></svg>';
+ draw()
+}
+function draw(){
+ let m=s/81|0,p=s%81;
+ for(let j=0;j<81;j++){
+ let e=board.children[j],c=b[j];
+ if('123'.includes(c))e.textContent=m&(1<<(c-1))?'':'◆';
+ if(c=='G'){e.className=m==7?'g open':'g';e.textContent='◎'}
+ }
+ board.lastElementChild.style.transform='translate('+p%9*100+'%,'+Math.floor(p/9)*100+'%)';
+ won=m==7&&b[p]=='G';
+ $('count').textContent='残り '+(cap-h.length)+' 手';
+ $('next').hidden=!won;$('next').textContent=n==11?'最初の面へ':'次のステージへ →';
+ $('msg').textContent=won?(h.length==5+n?'★ PERFECT':'CLEAR !')+'　'+h.length+'手':h.length==cap?'手数切れ！ 1手戻すか再挑戦':(m==7?'出口が開いた！':'◆ '+[1,2,4].filter(k=>k&m).length+' / 3')+'　｜　最短 '+(5+n)+' 手';
+ if(won&&(!records[n]||records[n]>h.length)){records[n]=h.length;dirty=true;sync()}
+ stats()
+}
+function stats(){
+ $('best').textContent='BEST '+(records[n]||'—');
+ let done=records.filter(Boolean).length;
+ $('total').textContent=(done==12?'全ステージクリア！':'CLEAR '+done+' / 12')+'　 ★ PERFECT '+records.filter((r,i)=>r===5+i).length+' / 12';
+ [...level.options].forEach((o,i)=>o.text='STAGE '+String(i+1).padStart(2,'0')+(records[i]==i+5?' ★':records[i]?' ✓':''))
+}
+let ctx;
+function move(d){
+ let t=slide(b,s,d);if(won||h.length>=cap||t==s)return;
+ let gem=Math.floor(t/81)!=Math.floor(s/81);h.push(s);s=t;draw();
+ try{ctx??=new AudioContext();let o=ctx.createOscillator(),g=ctx.createGain();o.connect(g).connect(ctx.destination);o.frequency.value=won?1046:gem?784:294;g.gain.value=.07;g.gain.exponentialRampToValueAtTime(.0001,ctx.currentTime+((gem||won) ? .55 : .14));o.start();o.stop(ctx.currentTime+.6)}catch{}
+}
+
+$('reset').onclick=()=>start(n);$('undo').onclick=()=>{if(h.length){s=h.pop();draw()}};
+$('next').onclick=()=>start((n+1)%12);
+$('hint').onclick=()=>{
+ if(won)return;
+ let q=[[s,'',0]],seen=new Set([s]);
+ for(let [v,a,k] of q){
+ if(v==b.indexOf('G')+567){$('msg').textContent='次は '+a+'　あと '+k+' 手でクリア可能';return}
+ if(k>=cap-h.length)continue;
+ dirs.forEach((d,i)=>{let u=slide(b,v,d);if(!seen.has(u)){seen.add(u);q.push([u,a||'↑←→↓'[i],k+1])}})
+ }
+ $('msg').textContent='残り手数では届きません。前の手に戻ろう。'
+}
+document.onkeydown=e=>{let i=['ArrowUp','ArrowLeft','ArrowRight','ArrowDown'].indexOf(e.key);if(i>=0&&document.activeElement!==level){e.preventDefault();if(!e.repeat)move(dirs[i])}}
+level.onchange=()=>{start(level.value);level.blur()}
+let x,y;
+board.onpointerdown=e=>{level.blur();board.setPointerCapture(e.pointerId);x=e.clientX;y=e.clientY}
+board.onpointerup=e=>{
+ let dx=e.clientX-x,dy=e.clientY-y,r=board.getBoundingClientRect(),p=s%81;
+ if(Math.hypot(dx,dy)<10){dx=x-r.left-(p%9+.5)*r.width/9;dy=y-r.top-(Math.floor(p/9)+.5)*r.height/9;if(Math.hypot(dx,dy)<r.width/18)return}
+ move(Math.abs(dx)>Math.abs(dy)?Math.sign(dx):9*Math.sign(dy))
+}
+async function sync(){
+ if(writing)return;writing=true;
+ try{
+ api??=PicoSave.game('frost-run',PicoSave.current()||await PicoSave.identify());
+ let {rev,data}=await api.read();
+ if(data){let old=JSON.parse(data);levels.forEach((_,i)=>{let v=old[i];if(Number.isInteger(v)&&v>=5+i&&v<(records[i]||99))records[i]=v});stats()}
+ while(dirty){dirty=false;$('cloud').textContent='保存中…';rev=await api.write(rev,JSON.stringify(records))}
+ $('cloud').textContent='☁ 同期済み'
+ }catch{dirty=true;api=null;$('cloud').textContent='未同期・タップで再試行'}
+ finally{writing=false}
+}
+$('cloud').onclick=sync;start(0);sync()
+</script>
