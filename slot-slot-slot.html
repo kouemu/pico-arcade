@@ -18,7 +18,7 @@ p{font-size:14px;line-height:1.65}#msg{color:#ffdc82;min-height:24px;margin:12px
 <section><div id="grid"></div><div id="msg" aria-live="polite"></div>
 <footer><button id="minus">−</button><span id="bet"></span><button id="plus">＋</button><button id="go"></button></footer>
 <button id="skill"></button>
-<details><summary>配当表・遊び方</summary>横3本と斜め2本が対象。1ラインにつき下記の基本配当 × BET × 強化倍率（四捨五入）。複数当選は合算。<p id="odds"></p>最多絵柄の数が2〜9個で順に 2 / 4 / 8 / 16 / 32 / 64 / 128 / 256 pt × BET × 強化倍率。最多同数なら強化が高い方を採用。各マス独立に4%で⚡を獲得（上限3）。</details></section>
+<details><summary>配当表・遊び方</summary>横3本と斜め2本が対象。1ラインにつき下記の基本配当 × BET × 強化倍率（四捨五入）。複数当選は合算。<p id="odds"></p>最多絵柄の数が2〜9個で順に 2 / 4 / 8 / 16 / 32 / 64 / 128 / 256 pt × BET × 強化倍率。最多同数なら強化が高い方を採用。各マス独立に4%で⚡を獲得。3個を超えて貯められ、発動1回につき3個消費します。</details></section>
 <section hidden><div class="machine"><div class="shelf" id="shelf"></div>★　NIGHT SODA　 ▰ ▰ ▰</div>
 <div id="field">ここをなぞって探す</div><progress id="meter" max="100" value="0"></progress><div id="found">音が速くなったら指を離す</div>
 <button class="gold" id="back">スロットへ戻る</button>
@@ -91,7 +91,7 @@ $('bet').innerHTML='BET<br>'+s.b+'￠'
 $('minus').disabled=busy||s.b<=1;$('plus').disabled=busy||s.b>=max()
 $('go').disabled=busy;$('go').textContent=busy?'・・・':s.c<s.b?'自販機へ':'SPIN ▶'
 $('skill').disabled=busy||s.g<3;$('skill').className=armed?'on':''
-$('skill').textContent='⚡ '+s.g+'/3　'+skills[s.e]+(armed?' ・解除':s.g===3?' ・使う':'')
+$('skill').textContent='⚡ '+s.g+'　'+skills[s.e]+(armed?' ・解除':s.g>=3?' ・使う':'')
 $('odds').innerHTML=symbols.map((x,i)=>x+' '+pay[i]+'￠　'+(100*weight(i)/total()).toFixed(2)+'%').join('<br>')
 saveSlot()}
 $('sound').onclick=()=>{s.mute=!s.mute;sync();tone(660)}
@@ -112,7 +112,7 @@ if(busy)return
 if(s.c<s.b)return show(1)
 busy=true
 let k=armed?s.e:-1,lock=k===4?[0,2,3,5,6,8]:k>0&&k<4?[3*k-3,3*k-1]:[],sum=0,points=0
-if(armed)s.g=0
+if(armed)s.g-=3
 armed=false;s.c-=s.b
 for(let round=0;round<(k===0?2:1);round++){
 sync();$('msg').textContent=round?'FREE SPIN':'GOOD LUCK !'
@@ -121,7 +121,7 @@ for(let t=0;t<12;t++){
 let roll=[]
 s.board=next.map((v,i)=>{if(lock.includes(i)||t>=5+i%3*3)return v;roll.push(i);return Math.floor(Math.random()*8)})
 draw(lock,[],roll);if(t%3===2)tone(260+t*42,'triangle');await wait(60)}
-next.forEach((_,i)=>{if(Math.random()<.04){z.push(i);s.g=Math.min(3,s.g+1)}})
+next.forEach((_,i)=>{if(Math.random()<.04){z.push(i);s.g++}})
 let {wins,c,p,n}=score(next,s.b)
 if(k===5&&!c)c=s.b
 s.c+=c;s.p+=p;sum+=c;points+=p
@@ -137,7 +137,7 @@ box.innerHTML=''
 function row(label,action,disabled,fn){
 let r=document.createElement('div'),btn=document.createElement('button');r.className='row';r.innerHTML='<span>'+label+'</span>';btn.textContent=action;btn.disabled=disabled;btn.onclick=()=>{fn();tone(830);sync();shop()};r.append(btn);box.append(r)}
 if(page===3){
-box.innerHTML='<p>装備は1つ。⚡3個でスロット下のボタンを押すと次の1回に発動。初期装備は無料。</p>'
+box.innerHTML='<p>装備は1つ。⚡は3個を超えて貯められます。スロット下のボタンで予約し、次のスピンで3個消費して発動。初期装備は無料。</p>'
 skills.forEach((v,i)=>{
 let has=s.own.includes(i)
 row('<b>'+v+'</b><br>'+['1回分で2回転','上段の左右2個を固定','中段の左右2個を固定','下段の左右2個を固定','左右2列の6個を固定','外れたら全額返金'][i],s.e===i?'装備中':has?'装備':prices[i]+' pt',s.e===i||!has&&s.p<prices[i],()=>{if(!has){s.p-=prices[i];s.own.push(i)}s.e=i;armed=false})});return}
