@@ -10,28 +10,49 @@ header,nav,footer,.row{display:flex;align-items:center;justify-content:space-bet
 p{font-size:14px;line-height:1.65}#msg{color:#ffdc82;min-height:24px;margin:12px 0}#go,.gold{background:linear-gradient(#ffe990,#ffb441);color:#341439;box-shadow:0 4px #b85336;font-size:19px}#go{flex:2;min-height:54px}#skill{width:100%;margin:16px 0 0}#field{height:clamp(170px,30vh,270px);background:repeating-linear-gradient(#090818 0 3px,#100d22 3px 5px);touch-action:none;user-select:none;cursor:crosshair;border:3px solid #171027;border-radius:8px;display:grid;place-items:center;color:#9486b8}
 .machine{background:#e55266;border:5px solid #ff8591;border-bottom:10px solid #942d50;border-radius:12px 12px 2px 2px;padding:12px;box-shadow:inset 0 -5px #b13856}
 .shelf{background:#e3fafa;padding:9px 0;border-bottom:8px solid #5d486a;margin-bottom:12px}.can{display:inline-block;width:30px;height:48px;border-radius:6px;border-block:4px solid #adb6bf;background:linear-gradient(90deg,#0003,transparent,#fff5,#0003),var(--c);font:italic 900 12px/40px Arial;transform:rotate(-6deg);margin:0 2px;color:white;text-shadow:0 1px #0005}.row{text-align:left;padding:11px 0;border-bottom:1px solid #ffffff24;font-size:14px}.row button{flex-shrink:0}summary{cursor:pointer;padding:15px}details{font-size:13px;color:#cbbde4}#found{min-height:58px;line-height:58px}#meter{accent-color:#65f6de;width:85%}select{max-width:100%}
+body{background:radial-gradient(ellipse at 50% 28%,#221c40,transparent 65%),repeating-linear-gradient(90deg,#0a0b16 0 39px,#101222 40px)}
+h1{color:#9896af;text-shadow:0 3px #28223c;letter-spacing:-.05em;margin-bottom:12px}h1 i{color:#e3dcee}small{color:#89d7d8}h1 i.lit,#trail .lit{color:#75ffea;text-shadow:0 0 15px #39dace}
+article{background:linear-gradient(150deg,#242038,#111322);border:1px solid #615581;border-radius:18px}
+#clue{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;font: bold 12px monospace;color:#b9b5d4}
+#trail{display:flex;gap:5px}#trail span{border:1px solid #484360;color:#908ba9;border-radius:5px;display:grid;place-items:center;width:27px;height:30px;font:900 19px Georgia}
+#trail .lit{border-color:currentColor;background:#183339}
+#grid{background:#090917;border-color:#625b82;position:relative}
+.cell{background:radial-gradient(ellipse at top,#36324d,#161627);box-shadow:inset 0 0 0 1px #ffffff1a;color:var(--ink)}
+.cell svg{width:70%;height:84%;position:absolute;filter:drop-shadow(0 0 5px currentColor)}
+.hit{background:radial-gradient(#5c3a34,#281826);box-shadow:inset 0 0 0 2px #ffcf71;animation:land .42s ease-out}
+@keyframes land{35%{transform:scale(.91)}}
+#paths{position:absolute;inset:8px;width:calc(100% - 16px);height:calc(100% - 16px);pointer-events:none;stroke:#fff6a9;stroke-width:1;filter:drop-shadow(0 0 3px #ffad46);opacity:.75;stroke-dasharray:160;animation:trace .5s ease-out}
+@keyframes trace{from{stroke-dashoffset:160}}
+#msg{font-size:16px;line-height:1.55;min-height:50px;margin:7px 0;display:grid;place-content:center}
+#msg strong{color:#ffdc86;letter-spacing:.12em;font:900 20px Georgia}
+.bonus article{border-color:#ff6999;box-shadow:0 0 30px #ff296331}
+.bonus #grid{border-color:#ff6999}.bonus #trail .lit,.bonus h1 i{color:#ff84af;text-shadow:0 0 12px #ff2963}
+.bonus h1{font-size:0;letter-spacing:0}.bonus h1 i{font-size:48px;letter-spacing:.18em}
+.bonus #go{background:linear-gradient(#ffb5c6,#ff6999);font-size:16px}
+#skill{margin-top:10px}#hint{max-width:58%}select{width:100%;background:#302944}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
 </style>
-<small>★　MIDNIGHT ARCADE　★</small><h1>sLot <b>slOt</b> <em>SloT</em></h1>
+<small>◆　LOST &amp; FOUND　／　03:33　◆</small><h1>s<i>L</i>ot sl<i>O</i>t <i>S</i>lo<i>T</i></h1>
 <header><b id="cash"></b><em id="pts"></em><span id="cans"></span><button id="sound" aria-label="音の切替">♪ ON</button></header>
 <nav><button>スロット</button><button>自販機</button><button>強化</button><button>スキル</button></nav>
 <article>
-<section><div id="grid"></div><div id="msg" aria-live="polite"></div>
+<section><div id="clue"><div id="trail"></div><span id="hint"></span></div><div id="grid"></div><div id="msg" aria-live="polite"></div>
 <footer><button id="minus">−</button><span id="bet"></span><button id="plus">＋</button><button id="go"></button></footer>
 <button id="skill"></button>
-<details><summary>配当表・遊び方</summary>横3本と斜め2本が対象。1ラインにつき下記の基本配当 × BET × 強化倍率（四捨五入）。複数当選は合算。<p id="odds"></p>最多絵柄の数が2〜9個で順に 2 / 4 / 8 / 16 / 32 / 64 / 128 / 256 pt × BET × 強化倍率。最多同数なら強化が高い方を採用。各マス独立に4%で⚡を獲得。3個を超えて貯められ、発動1回につき3個消費します。</details></section>
+<details><summary>配当表・遊び方</summary>通常スピンでラインが揃わないたびに1文字点灯。当たっても文字は残ります。LOST完成で、その時のBETのまま3回無料。ライン配当は2倍。無料中はスキル使用と文字獲得はお休みです。<br>横3本と斜め2本が対象。1ラインにつき下記の基本配当 × BET × 強化倍率（四捨五入）。複数当選は合算。<p id="odds"></p>最多絵柄の数が2〜9個で順に 2 / 4 / 8 / 16 / 32 / 64 / 128 / 256 pt × BET × 強化倍率。最多同数なら強化が高い方を採用。各マス独立に4%で⚡を獲得。3個を超えて貯められ、発動1回につき3個消費します。</details></section>
 <section hidden><div class="machine"><div class="shelf" id="shelf"></div>★　NIGHT SODA　 ▰ ▰ ▰</div>
 <div id="field">ここをなぞって探す</div><progress id="meter" max="100" value="0"></progress><div id="found">音が速くなったら指を離す</div>
 <button class="gold" id="back">スロットへ戻る</button>
 <p>黒い部分をマウスで探してクリック、または指でなぞって離す。ゲージが満タンで回収！<br>高い音は硬貨、金属音は空き缶、低い音はゴミ。空き缶3本で自動的に1￠に交換。</p></section>
 <section hidden id="shop"></section><section hidden id="gear"></section></article><p id="save"></p>
 <button id="retry">再同期</button> <a style="color:white" href="./">PICO ARCADE・セーブID設定</a><script src="pico-save.js"></script><script>
-const $=id=>document.getElementById(id),symbols=['🍒','🍋','🍇','🍉','🔔','⭐','💎','7'],pay=[6,7,8,9,10,12,15,21],lines=[[0,1,2],[3,4,5],[6,7,8],[0,4,8],[2,4,6]],skills=['ダブルスピン','上段ロック','中段ロック','下段ロック','サイドロック','リサイクル'],prices=[0,30,45,30,120,75]
+const $=id=>document.getElementById(id),symbols=['忘れ鍵','三日月','迷い火','消えた手紙','弔鐘','北極星','監視の眼','赤い７'],pay=[6,7,8,9,10,12,15,21],lines=[[0,1,2],[3,4,5],[6,7,8],[0,4,8],[2,4,6]],skills=['ダブルスピン','上段ロック','中段ロック','下段ロック','サイドロック','リサイクル'],prices=[0,30,45,30,120,75]
 let s={c:0,p:0,n:0,b:1,g:0,e:0,own:[0],lv:Array(27).fill(0),board:[0,4,6,5,7,1,3,2,0],mute:false}
 const key='kouemu-slot-v1',statusBox=$('save')
 let clean='',owner='',base='',last='',saveTimer,sending=false,again=false,ready=false,exists=false
 function valid(x){
  const num=v=>Number.isSafeInteger(v)&&v>=0
- return x&&['c','p','n','b','g','e'].every(k=>num(x[k]))&&x.b>=1&&x.b<=10&&x.e<6&&Array.isArray(x.own)&&x.own.includes(x.e)&&x.own.every(v=>num(v)&&v<6)&&Array.isArray(x.lv)&&x.lv.length===27&&x.lv.every(num)&&Array.isArray(x.board)&&x.board.length===9&&x.board.every(v=>num(v)&&v<8)&&typeof x.mute==='boolean'
+ return x&&['c','p','n','b','g','e'].every(k=>num(x[k]))&&x.b>=1&&x.b<=30&&(x.lost===undefined||num(x.lost)&&x.lost<=4)&&(x.free===undefined||num(x.free)&&x.free<=3)&&x.e<6&&Array.isArray(x.own)&&x.own.includes(x.e)&&x.own.every(v=>num(v)&&v<6)&&Array.isArray(x.lv)&&x.lv.length===27&&x.lv.every(num)&&Array.isArray(x.board)&&x.board.length===9&&x.board.every(v=>num(v)&&v<8)&&typeof x.mute==='boolean'
 }
 try{
  owner=localStorage.getItem('pico.id.v1')||''
@@ -86,20 +107,43 @@ let o=audio.createOscillator(),v=audio.createGain(),a=audio.currentTime+d
 o.type=type;o.frequency.value=f;v.gain.setValueAtTime(.055,a);v.gain.exponentialRampToValueAtTime(.0001,a+t);o.connect(v).connect(audio.destination);o.start(a);o.stop(a+t)}
 const max=()=>10+5*s.lv[2],weight=i=>10+3*s.lv[3+i],total=()=>symbols.reduce((a,_,i)=>a+weight(i),0)
 function sync(){
+trail()
 $('cash').textContent=s.c+'￠';$('pts').textContent=s.p+' pt';$('cans').textContent='🥫 '+s.n+'/3';$('sound').textContent=s.mute?'♪ OFF':'♪ ON'
 $('bet').innerHTML='BET<br>'+s.b+'￠'
-$('minus').disabled=busy||s.b<=1;$('plus').disabled=busy||s.b>=max()
-$('go').disabled=busy;$('go').textContent=busy?'・・・':s.c<s.b?'自販機へ':'SPIN ▶'
-$('skill').disabled=busy||s.g<3;$('skill').className=armed?'on':''
-$('skill').textContent='⚡ '+s.g+'　'+skills[s.e]+(armed?' ・解除':s.g>=3?' ・使う':'')
+$('minus').disabled=busy||!!s.free||s.b<=1;$('plus').disabled=busy||!!s.free||s.b>=max()
+$('go').disabled=busy;$('go').textContent=busy?'・・・':s.free?'FREE SPIN ▶':s.c<s.b?'自販機へ':'SPIN ▶'
+$('skill').disabled=busy||!!s.free||s.g<3;$('skill').className=armed?'on':''
+$('skill').textContent='⚡ '+s.g+'　'+skills[s.e]+(armed?' ・解除':s.free?' ・休止中':s.g>=3?' ・使う':'')
 $('odds').innerHTML=symbols.map((x,i)=>x+' '+pay[i]+'￠　'+(100*weight(i)/total()).toFixed(2)+'%').join('<br>')
-saveSlot()}
+if(!busy)saveSlot()}
 $('sound').onclick=()=>{s.mute=!s.mute;sync();tone(660)}
 $('minus').onclick=()=>{s.b--;sync()};$('plus').onclick=()=>{s.b++;sync()}
 $('skill').onclick=()=>{armed=!armed;sync()}
-function show(i){if(busy)return;stopScan();page=i;document.querySelectorAll('section').forEach((x,j)=>x.hidden=i!==j);document.querySelectorAll('nav button').forEach((x,j)=>x.className=i===j?'on':'');if(i===2||i===3)shop();if(!i)$('msg').textContent=s.c<s.b?'自販機の下で硬貨を探そう！':'横・斜めの5ラインで当たり';sync()}
+function show(i){if(busy)return;stopScan();page=i;document.querySelectorAll('section').forEach((x,j)=>x.hidden=i!==j);document.querySelectorAll('nav button').forEach((x,j)=>x.className=i===j?'on':'');if(i===2||i===3)shop();if(!i)$('msg').textContent=s.free?'LOST　無料スピン × '+s.free:s.c<s.b?'自販機の下で硬貨を探そう！':'横・斜めの5ラインで当たり';sync()}
 document.querySelectorAll('nav button').forEach((x,i)=>x.onclick=()=>show(i));$('back').onclick=()=>show(0)
-function draw(h=[],z=[],rolling=[]){$('grid').innerHTML=s.board.map((v,i)=>'<div style="color:#e62f52" class="cell '+(h.includes(i)?'hit ':'')+(z.includes(i)?'spark ':'')+(rolling.includes(i)?'roll':'')+'">'+symbols[v]+'</div>').join('')}
+const inks=['#ffd88e','#c3b1ff','#6cffe5','#ffadbd','#ffbc67','#f4ff94','#85ceff','#ff577c']
+const marks=[
+'<circle cx="20" cy="20" r="11"/><path d="M28 28L51 51m-6-6 7-7m-14 0 5-5"/>',
+'<path d="M41 8A24 24 0 1 0 55 43A23 23 0 0 1 41 8Z" fill="currentColor"/><path d="M49 17v10m-5-5h10"/>',
+'<path d="M10 52V29a22 22 0 0 1 44 0v23l-11-7-11 9-11-9Z"/><path d="M24 26v5m16-5v5"/>',
+'<rect x="6" y="14" width="52" height="36" rx="4"/><path d="m8 17 24 18 24-18M8 48l16-18m32 18L40 30"/><circle cx="32" cy="34" r="5" fill="currentColor"/>',
+'<path d="M10 45Q16 40 16 28a16 16 0 0 1 32 0q0 12 6 17ZM26 52q6 9 12 0M32 8v4M24 29q0-6 5-8"/>',
+'<path d="m32 4 6 21 20 7-20 6-6 22-6-22-20-6 20-7Z" fill="currentColor"/><path d="m12 12 3 3m34 34 3 3M12 52l3-3m34-34 3-3"/>',
+'<path d="M4 32Q32-5 60 32Q32 69 4 32Z"/><circle cx="32" cy="32" r="11"/><circle cx="32" cy="32" r="3" fill="currentColor"/><path d="M32 5v4m-17 0 3 4m31-4-3 4"/>',
+'<path d="M10 11H55Q36 30 30 54H18Q23 35 40 20H10Z" fill="currentColor"/><path d="M20 35H44"/>'
+]
+function draw(h=[],z=[],rolling=[]){
+$('grid').innerHTML=s.board.map((v,i)=>'<div style="--ink:'+inks[v]+'" class="cell '+(h.includes(i)?'hit ':'')+(z.includes(i)?'spark ':'')+(rolling.includes(i)?'roll':'')+'"><svg role="img" aria-label="'+symbols[v]+'" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">'+marks[v]+'</svg></div>').join('')}
+function trace(wins){
+if(!wins.length)return
+$('grid').insertAdjacentHTML('beforeend','<svg id="paths" viewBox="0 0 100 100" preserveAspectRatio="none">'+wins.map(([a,,b])=>'<line x1="15" x2="85" y1="'+(16+34*Math.floor(a/3))+'" y2="'+(16+34*Math.floor(b/3))+'"/>').join('')+'</svg>')}
+function trail(){
+let free=s.free||0,n=s.lost||0
+document.body.classList.toggle('bonus',!!free)
+$('trail').innerHTML=[...'LOST'].map((c,i)=>'<span class="'+(i<n?'lit':'')+'">'+c+'</span>').join('')
+document.querySelectorAll('h1 i').forEach((el,i)=>el.classList.toggle('lit',i<n))
+$('hint').textContent=free?'配当 ×2　残り '+free+' 回':'外れで点灯　'+n+' / 4'
+}
 function pick(){let r=Math.random()*total();for(let i=0;i<8;i++)if((r-=weight(i))<0)return i;return 7}
 function score(board,b){
 let wins=lines.filter(l=>l.every(j=>board[j]===board[l[0]])),c=0
@@ -109,13 +153,14 @@ return {wins,c,p:Math.round(2**(n-1)*b*(1+.15*s.lv[1]+.25*bonus)),n}}
 const wait=t=>new Promise(resolve=>setTimeout(resolve,t))
 $('go').onclick=async()=>{
 if(busy)return
-if(s.c<s.b)return show(1)
+const free=!!s.free
+if(!free&&s.c<s.b)return show(1)
 busy=true
-let k=armed?s.e:-1,lock=k===4?[0,2,3,5,6,8]:k>0&&k<4?[3*k-3,3*k-1]:[],sum=0,points=0
-if(armed)s.g-=3
-armed=false;s.c-=s.b
+let k=armed&&!free?s.e:-1,lock=k===4?[0,2,3,5,6,8]:k>0&&k<4?[3*k-3,3*k-1]:[],sum=0,points=0
+if(k>=0)s.g-=3
+armed=false;if(!free)s.c-=s.b
 for(let round=0;round<(k===0?2:1);round++){
-sync();$('msg').textContent=round?'FREE SPIN':'GOOD LUCK !'
+sync();$('msg').textContent=free?'LOST　／　×2':round?'FREE SPIN':'… SEARCHING …'
 let next=s.board.map((v,i)=>lock.includes(i)?v:pick()),z=[]
 for(let t=0;t<12;t++){
 let roll=[]
@@ -123,12 +168,29 @@ s.board=next.map((v,i)=>{if(lock.includes(i)||t>=5+i%3*3)return v;roll.push(i);r
 draw(lock,[],roll);if(t%3===2)tone(260+t*42,'triangle');await wait(60)}
 next.forEach((_,i)=>{if(Math.random()<.04){z.push(i);s.g++}})
 let {wins,c,p,n}=score(next,s.b)
+let unlocked=false
+if(free){c*=2;s.free--;if(!s.free)s.lost=0}
+else if(!wins.length&&!s.free){
+ s.lost=(s.lost||0)+1
+ tone([220,261.63,329.63,440][s.lost-1],'sine',.65)
+ if(s.lost===4){s.free=3;unlocked=true}
+}
 if(k===5&&!c)c=s.b
 s.c+=c;s.p+=p;sum+=c;points+=p
-draw(wins.flat(),z);sync()
-$('msg').textContent=(wins.length?wins.length+' LINE！ ':n+'個 ')+'+'+sum+'￠　+'+points+' pt'+(round?'（計）':'')
-if(wins.length)[523,659,784,1047].forEach((f,i)=>tone(f,'triangle',.4,i*.1));else if(z.length)tone(1100)
-if(k===0&&!round)await wait(900)
+draw(wins.flat(),z);trace(wins);sync()
+let title=unlocked||s.free&&!free?'LOST　／　FREE × 3':wins.length?(n===9?'ALL NINE':wins.length>=2?'MULTI LINE':c>=20*s.b?'BIG WIN':'LINE HIT')+'　×'+wins.length:k===5?'BET 返却':free?'LOST　／　'+s.free+' 回残り':'LOST　'+s.lost+' / 4'
+let result='　＋'+points+' pt'+(z.length?'　⚡＋'+z.length:'')
+if(unlocked||wins.length){
+ let melody=unlocked?[220,261.63,329.63,440,523.25,659.25]:wins.length>1||n===9?[523,659,784,1047,1319,1568]:[523,659,784,1047]
+ melody.forEach((f,i)=>tone(f,'triangle',.45,i*.075))
+}else if(z.length)tone(1100)
+let frames=wins.length&&!matchMedia('(prefers-reduced-motion: reduce)').matches?10:1
+for(let j=1;j<=frames;j++){
+ $('msg').innerHTML='<strong>'+title+'</strong><span>'+(sum?'＋'+Math.round(sum*j/frames)+'￠':'')+result+'</span>'
+ if(frames>1)await wait(32)
+}
+if(unlocked)await wait(550)
+if(k===0&&!round)await wait(650)
 }
 busy=false;sync();if(again)upload()}
 function shop(){
@@ -142,11 +204,12 @@ skills.forEach((v,i)=>{
 let has=s.own.includes(i)
 row('<b>'+v+'</b><br>'+['1回分で2回転','上段の左右2個を固定','中段の左右2個を固定','下段の左右2個を固定','左右2列の6個を固定','外れたら全額返金'][i],s.e===i?'装備中':has?'装備':prices[i]+' pt',s.e===i||!has&&s.p<prices[i],()=>{if(!has){s.p-=prices[i];s.own.push(i)}s.e=i;armed=false})});return}
 function up(i,name,price,cap=4){
-let l=s.lv[i],cost=price*2**l
+let l=s.lv[i],cost=i>=3&&i<=10&&l>=3?440+110*(l-3)+15*(l-3)**2:price*2**l
 row(name+'<br>Lv.'+l+' / '+cap,l>=cap?'MAX':cost+' pt',l>=cap||s.p<cost,()=>{s.p-=cost;s.lv[i]++})}
 up(0,'全配当 ＋5% / Lv',60,3);up(1,'全スロットpt ＋15% / Lv',35);up(2,'BET上限 ＋5（現在 '+max()+'）',90)
 let choice=document.createElement('select');choice.innerHTML=symbols.map((x,i)=>'<option>'+x+'　出現率 '+(100*weight(i)/total()).toFixed(2)+'%</option>').join('');choice.selectedIndex=sel;choice.onchange=()=>{sel=choice.selectedIndex;shop()};choice.style.marginTop='14px';box.append(choice)
-up(3+sel,'抽選の重み ＋3（現在 '+weight(sel)+'）',55,3);up(11+sel,'絵柄配当 ＋10% / Lv',40);up(19+sel,'最多時pt ＋25% / Lv',20)}
+let pct=(a,b)=>(100*a/b).toFixed(2)+'%'
+up(3+sel,'出現率 '+pct(weight(sel),total())+(s.lv[3+sel]<20?' → '+pct(weight(sel)+3,total()+3):'')+'<br>抽選の重み ＋3',55,20);up(11+sel,'絵柄配当 ＋10% / Lv',40);up(19+sel,'最多時pt ＋25% / Lv',20)}
 const can=i=>'<span class="can" style="--c:'+['#f34a48','#279ce5','#519942','#513537','#f89c18','#945adb'][i]+'">'+['POP','ICE','茶','珈琲','O!','G'][i]+'</span>'
 $('shelf').innerHTML=Array.from({length:6},(_,i)=>can(i)).join('')
 const field=$('field'),rand=n=>Math.floor(Math.random()*n)
