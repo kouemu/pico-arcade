@@ -1,0 +1,65 @@
+<!doctype html><html lang=ja><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>ナンプレ</title><style>
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#202d49,#090d19 75%) fixed;color:white;font:15px system-ui;text-align:center;--a:#9cbaff}main{margin:auto;max-width:680px;padding:16px 8px}header{display:flex;justify-content:space-between;font:bold 12px monospace;letter-spacing:1px}a,h1,b{color:var(--a)}h1{font-size:clamp(23px,6vw,34px);margin:18px 0}button,select,input{font:600 15px system-ui;color:white;background:#273551;border:1px solid #425270;border-radius:9px;padding:9px;margin:2px;touch-action:manipulation;cursor:pointer}button:active,.on,#go{background:var(--a);color:#101829}input{width:70px}#bar{margin:14px auto;font:bold 17px monospace;color:var(--a)}#grid{display:grid;margin:auto;user-select:none;touch-action:manipulation}#grid button{padding:0;margin:0;border-radius:3px;aspect-ratio:1;font-size:clamp(14px,4vw,21px)}p,footer{color:#b9c7df;line-height:1.7;font-size:13px}#msg{font-weight:bold;margin:9px}canvas{max-height:49vh;max-width:46%;border:2px solid #405270;border-radius:9px}#area{overflow:auto;max-height:60vh}footer{white-space:pre-line}</style>
+<main><header><a href="./">‹ PICO ARCADE</a><span id=sync>接続中</span></header><h1>ナンプレ</h1><div id=settings><select id=level><option>初級<option>中級<option>上級</select></div><button id=go>新しく始める</button><div id=bar></div><div id=area><div id=grid></div></div><div id=msg></div><div id=pad></div><p>マスを選び数字を入力。メモは候補の切り替え、消去は空欄に戻します。赤は重複です。</p><footer id=records></footer></main>
+<script src="pico-save.js"></script><script>
+const game='nine-grid',rand=n=>Math.floor(Math.random()*n),shuffle=a=>{for(let i=a.length-1;i;i--){let j=rand(i+1);[a[i],a[j]]=[a[j],a[i]]}return a},range=n=>Array.from({length:n},(_,i)=>i)
+let start=0,end=false,mode='',scores={},api,chain=Promise.resolve()
+function show(){records.textContent='BEST  /  記録\n'+Object.entries(scores).map(([k,v])=>k+'　'+v).join('　 ')}
+function save(k,v,op='max'){
+chain=chain.then(async()=>{
+ if(!api)api=PicoSave.game(game,await PicoSave.identify())
+ let r=await api.read();scores=JSON.parse(r.data||'{}')
+ if(k){scores[k]=op==='add'?(scores[k]||0)+v:Math[op](scores[k]??v,v);await api.write(r.rev,JSON.stringify(scores))}
+ show();sync.textContent='クラウド同期済み'
+}).catch(()=>sync.textContent='未同期・セーブIDを確認')}
+save()
+function btn(parent,label,fn){let b=document.createElement('button');b.textContent=label;b.onclick=fn;parent.append(b);return b}
+function time(){return start?Math.max(1,Math.ceil((Date.now()-start)/1000)):0}
+function reset(){end=false;start=0;msg.textContent=grid.innerHTML=pad.innerHTML=''}
+
+let a,given,notes,sel,memo,cells
+const group=i=>Math.floor(i/27)*3+Math.floor(i%9/3),peers=range(81).map(i=>range(81).filter(j=>i!==j&&(group(i)===group(j)||i%9===j%9||Math.floor(i/9)===Math.floor(j/9))))
+function count(){
+ let best,opts
+ for(let i=0;i<81;i++)if(!a[i]){
+ let o=range(9).map(x=>x+1).filter(n=>!peers[i].some(j=>a[j]===n))
+ if(!o.length)return 0
+ if(!opts||o.length<opts.length){opts=o;best=i;if(o.length===1)break}
+ }
+ if(!opts)return 1
+ let sum=0
+ for(let n of opts){a[best]=n;sum+=count();a[best]=0;if(sum>1)break}
+ return sum
+}
+function draw(){cells.forEach((b,i)=>{
+ b.style.background=i===sel?'#4964a4':peers[sel].includes(i)?'#233653':'#152039'
+ b.style.color=a[i]&&peers[i].some(j=>a[j]===a[i])?'#ff7686':given[i]?'white':'#73f5d7'
+ b.style.fontSize=a[i]?'22px':'clamp(8px,2.5vw,12px)'
+ b.style.whiteSpace='pre'
+ b.textContent=a[i]||range(9).map(j=>(notes[i].has(j+1)?j+1:' ')+(j===2||j===5?'\n':'')).join('')
+})}
+function enter(n){
+ if(end||given[sel])return
+ start ||= Date.now()
+ let s=notes[sel]
+ if(memo&&n&&!a[sel])s.has(n)?s.delete(n):s.add(n)
+ else{a[sel]=n;s.clear();peers[sel].forEach(j=>notes[j].delete(n))}
+ draw()
+ if(a.every((v,i)=>v&&!peers[i].some(j=>a[j]===v))){end=true;msg.textContent='クリア！ '+time()+'秒';save(mode+' 秒',time(),'min')}
+}
+setInterval(()=>{if(!end)bar.textContent=mode+'  /  '+time()+' s'},300)
+go.onclick=()=>{
+ reset();mode=level.value;memo=false
+ let order=()=>shuffle(range(3)).flatMap(k=>shuffle(range(3)).map(j=>3*k+j)),r=order(),c=order(),nums=shuffle(range(9)).map(i=>i+1)
+ a=r.flatMap(y=>c.map(x=>nums[(3*y+Math.floor(y/3)+x)%9]))
+ let left=[36,46,54][level.selectedIndex]
+ for(let i of shuffle(range(81))){let n=a[i];a[i]=0;if(count()!==1)a[i]=n;else if(!--left)break}
+ given=a.slice();notes=a.map(()=>new Set());sel=a.indexOf(0)
+ grid.style.cssText='width:min(100%,440px,57vh);grid-template-columns:repeat(9,1fr)'
+ cells=a.map((_,i)=>{let b=btn(grid,'',()=>{sel=i;draw()});b.style.cssText='padding:0;line-height:1;min-width:0;overflow:hidden;'+(i%3===2?'border-right:2px solid #9cbaff;':'')+(i%27>=18?'border-bottom:2px solid #9cbaff':'');return b})
+ range(9).forEach(i=>btn(pad,i+1,()=>enter(i+1)).style.width='9%')
+ pad.append(document.createElement('br'));let t=btn(pad,'メモ',()=>t.classList.toggle('on',memo=!memo));btn(pad,'消去',()=>enter(0));draw()
+}
+onkeydown=e=>{if(/^[0-9]$/.test(e.key))enter(+e.key);if(e.key==='Backspace')enter(0)}
+go.click()
+</script></html>

@@ -11,11 +11,11 @@ document.querySelectorAll('i').forEach(i=>i.innerHTML=icon(i.dataset.icon));
 let fav=new Set(), saved=false, filter='すべて', current=0;
 try{fav=new Set(JSON.parse(localStorage.picoFavorites||'[]'))}catch{}
 const url=g=>g.id+'.html';
-const art=g=>g.id;
+const art=(g,wide=false)=>g.id+(g.svg?'.svg':wide||g.id==='slot-slot-slot'?'-wide.png':'.png');
 function show(i){
  current=(i+games.length)%games.length;
  const g=games[current];
- $('#banner').src=art(g)+'-wide.png';
+ $('#banner').src=art(g,true);
  $('h1').innerHTML=g.title.replace('//','<span>//</span>');
  $('#desc').textContent=g.desc;
  $('#play').href=url(g);
@@ -49,7 +49,7 @@ function render(){
   if(saved&&!liked||filter!=='すべて'&&g.mobile!==(filter==='スマホ対応'))continue;
   const card=document.createElement('article');
   card.style.setProperty('--tag',g.color);
-  card.innerHTML='<a class="tile" href="'+url(g)+'"><img alt="" src="'+art(g)+(g.id==='slot-slot-slot'?'-wide':'')+'.png"><div class="info"><div><small>'+g.genre+'<em>'+(g.mobile?'PC・スマホ対応':'PC専用')+'</em></small>'+g.title+'</div><i>'+icon('arrow')+'</i></div></a><button class="fav" aria-label="'+g.title+' お気に入り">'+icon('heart')+'</button>';
+  card.innerHTML='<a class="tile" href="'+url(g)+'"><img alt="" src="'+art(g)+'"><div class="info"><div><small>'+g.genre+'<em>'+(g.mobile?'PC・スマホ対応':'PC専用')+'</em></small>'+g.title+'</div><i>'+icon('arrow')+'</i></div></a><button class="fav" aria-label="'+g.title+' お気に入り">'+icon('heart')+'</button>';
   card.querySelector('.tile img').style.aspectRatio='5 / 2';
   const heart=card.querySelector('button');
   heart.classList.toggle('active',liked);
@@ -67,4 +67,4 @@ function switchView(on){saved=on;filter='すべて';render()}
 $('#home').onclick=()=>switchView(false);
 $('#saved').onclick=()=>switchView(!saved);
 show(0); render();
-games.slice(1).forEach(g=>{new Image().src=art(g)+'-wide.png'});
+games.slice(1).forEach(g=>{new Image().src=art(g,true)});

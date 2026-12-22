@@ -1,0 +1,92 @@
+<!doctype html><html lang=ja><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>FLUX DROP</title><style>
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#202d49,#090d19 75%) fixed;color:white;font:15px system-ui;text-align:center;--a:#ff9673}main{margin:auto;max-width:680px;padding:16px 8px}header{display:flex;justify-content:space-between;font:bold 12px monospace;letter-spacing:1px}a,h1,b{color:var(--a)}h1{font-size:clamp(23px,6vw,34px);margin:18px 0}button,select,input{font:600 15px system-ui;color:white;background:#273551;border:1px solid #425270;border-radius:9px;padding:9px;margin:2px;touch-action:manipulation;cursor:pointer}button:active,.on,#go{background:var(--a);color:#101829}input{width:70px}#bar{margin:14px auto;font:bold 17px monospace;color:var(--a)}#grid{display:grid;margin:auto;user-select:none;touch-action:manipulation}#grid button{padding:0;margin:0;border-radius:3px;aspect-ratio:1;font-size:clamp(14px,4vw,21px)}p,footer{color:#b9c7df;line-height:1.7;font-size:13px}#msg{font-weight:bold;margin:9px}canvas{max-height:49vh;max-width:46%;border:2px solid #405270;border-radius:9px}#area{overflow:auto;max-height:60vh}footer{white-space:pre-line}</style>
+<main><header><a href="./">‹ PICO ARCADE</a><span id=sync>接続中</span></header><h1>FLUX DROP</h1><div id=settings><select id=level><option>ソロ<option>CPU対戦</select></div><button id=go>新しく始める</button><div id=bar></div><div id=area><div id=grid></div></div><div id=msg></div><div id=pad></div><p>← → 移動・↑ 回転・↓ 下降・Space 即落下・C 保留。横一列で消去。対戦は左があなた。2列同時か連続消去で相手に灰色の列を送ります。</p><footer id=records></footer></main>
+<script src="pico-save.js"></script><script>
+const game='flux-drop',rand=n=>Math.floor(Math.random()*n),shuffle=a=>{for(let i=a.length-1;i;i--){let j=rand(i+1);[a[i],a[j]]=[a[j],a[i]]}return a},range=n=>Array.from({length:n},(_,i)=>i)
+let start=0,end=false,mode='',scores={},api,chain=Promise.resolve()
+function show(){records.textContent='BEST  /  記録\n'+Object.entries(scores).map(([k,v])=>k+'　'+v).join('　 ')}
+function save(k,v,op='max'){
+chain=chain.then(async()=>{
+ if(!api)api=PicoSave.game(game,await PicoSave.identify())
+ let r=await api.read();scores=JSON.parse(r.data||'{}')
+ if(k){scores[k]=op==='add'?(scores[k]||0)+v:Math[op](scores[k]??v,v);await api.write(r.rev,JSON.stringify(scores))}
+ show();sync.textContent='クラウド同期済み'
+}).catch(()=>sync.textContent='未同期・セーブIDを確認')}
+save()
+function btn(parent,label,fn){let b=document.createElement('button');b.textContent=label;b.onclick=fn;parent.append(b);return b}
+function time(){return start?Math.max(1,Math.ceil((Date.now()-start)/1000)):0}
+function reset(){end=false;start=0;msg.textContent=grid.innerHTML=pad.innerHTML=''}
+
+const shapes=['00 10 20','00 01 11','00 10 20 11 12','00 10 01 11','00 01 02 12','00 10 11 21','10 01 11 21 12','00 10 20 30'].map(s=>s.split(' ').map(p=>[+p[0],+p[1]])),colors=['#10182a','#59d2ff','#f99871','#bf98ff','#fcdc75','#49e7ae','#fc779e','#87aaff','#ebff96','#657086']
+let me,cpu,tick,paused
+const row=()=>Array(9).fill(0),turn=p=>{let w=Math.max(...p.map(v=>v[1]));return p.map(([x,y])=>[w-y,x])}
+function spawn(b,id=b.next){
+ if(id===b.next&&!b.swap)b.next=rand(8)
+ b.id=id;b.p=shapes[id];b.x=3;b.y=0;b.dead=!fits(b)
+}
+function make(){
+ let el=document.createElement('canvas');el.width=216;el.height=456;area.append(el)
+ let b={ctx:el.getContext('2d'),a:range(17).map(row),next:rand(8),score:0,run:0,lines:0};spawn(b);return b
+}
+function fits(b,x=b.x,y=b.y,p=b.p){return p.every(([i,j])=>b.a[y+j]?.[x+i]===0)}
+function fall(b,x=b.x,p=b.p){let y=b.y;while(fits(b,x,y+1,p))y++;return y}
+function lock(b){
+ b.p.forEach(([i,j])=>b.a[b.y+j][b.x+i]=b.id+1)
+ b.a=b.a.filter(r=>r.includes(0));let n=17-b.a.length
+ while(b.a.length<17)b.a.unshift(row())
+ b.run=n?b.run+1:0;b.score+=5+n*n*100+b.run*25;b.lines+=n
+ if(cpu&&(n>1||b.run>1)){
+ let t=b===me?cpu:me,r=row().fill(9);r[rand(9)]=0
+ if(t.a.shift().some(Boolean))t.dead=true;t.a.push(r);if(t.y)t.y--;if(!fits(t))t.dead=true
+ }
+ b.swap=false;spawn(b)
+}
+function bot(){
+ let best=-Infinity,choice,p=cpu.p
+ for(let k=0;k<4;k++,p=turn(p))for(let x=0;x<9;x++)if(fits(cpu,x,0,p)){
+ let y=fall(cpu,x,p),v=y+Math.random()*2
+ for(let [i,j] of p){if(cpu.a[y+j+1]?.[x+i])v+=1.5;if(cpu.a[y+j].filter(Boolean).length>=6)v+=1}
+ if(v>best){best=v;choice={p,x,y}}
+ }
+ Object.assign(cpu,choice);lock(cpu)
+}
+function paint(b){
+ let c=b.ctx
+ function tile(x,y,n,s=24){c.fillStyle=colors[n];c.fillRect(x+1,y+1,s-2,s-2);if(n){c.fillStyle='#ffffff50';c.fillRect(x+3,y+3,s-6,2)}}
+ c.fillStyle='#080e1c';c.fillRect(0,0,216,456)
+ b.a.forEach((r,y)=>r.forEach((n,x)=>tile(x*24,y*24,n)))
+ let z=fall(b)
+ for(let [x,y] of b.p){c.globalAlpha=.24;tile((x+b.x)*24,(y+z)*24,b.id+1);c.globalAlpha=1;tile((x+b.x)*24,(y+b.y)*24,b.id+1)}
+ ;[b.next,b.hold].forEach((n,i)=>{c.fillStyle='white';c.font='13px monospace';c.fillText(i?'HOLD':'NEXT',5+i*108,436);shapes[n]?.forEach(([x,y])=>tile(44+i*108+x*14,410+y*14,n+1,14))})
+}
+function render(){
+ paint(me);if(cpu)paint(cpu)
+ bar.textContent='YOU '+me.score+(cpu?'  /  CPU '+cpu.score:'  /  LV '+(1+Math.floor(me.lines/5)))
+ if(me.dead||cpu?.dead){
+ end=true;clearInterval(tick);let result=me.dead?'敗北':'勝利'
+ msg.textContent=cpu?result:'GAME OVER';save(mode,me.score);if(cpu)save(result,1,'add')
+ }
+}
+function act(i){
+ if(!me||end)return
+ if(i===6){paused=!paused;msg.textContent=paused?'一時停止':'';return}
+ if(paused)return
+ let b=me
+ if(i<2){let x=b.x+i*2-1;if(fits(b,x))b.x=x}
+ if(i===2){let p=turn(b.p);for(let dx of [0,-1,1,-2,2])if(fits(b,b.x+dx,b.y,p)){b.x+=dx;b.p=p;break}}
+ if(i===3)fits(b,b.x,b.y+1)?b.y++:lock(b)
+ if(i===4){b.y=fall(b);lock(b)}
+ if(i===5&&!b.swap){let old=b.hold;b.hold=b.id;b.swap=old!==undefined;spawn(b,old);b.swap=true}
+ render()
+}
+onkeydown=e=>{let i=['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space','KeyC','KeyP'].indexOf(e.code);if(i>=0&&me){e.preventDefault();if(!e.repeat||i<2||i===3)act(i)}}
+go.onclick=()=>{
+ clearInterval(tick);area.replaceChildren(grid);reset();mode=level.value;paused=false;me=make();cpu=level.selectedIndex?make():null
+ ;['←','→','↻','↓','落下','保留','Ⅱ'].forEach((s,i)=>btn(pad,s,()=>act(i)))
+ let t=0,u=0;render();tick=setInterval(()=>{if(paused)return
+ if(cpu&&++u>=44){bot();u=0;render()}
+ if(!end&&++t>=Math.max(3,15-Math.floor(me.lines/5))){act(3);t=0}
+ },50)
+}
+msg.textContent='モードを選んでスタート'
+</script></html>

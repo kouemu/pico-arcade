@@ -1,4 +1,7 @@
 const games = [
+  {"id":"mine-field","title":"マインスイーパー","color":"#56efc2","desc":"初手は安全。3サイズと自由設定、どこまでも続く無限盤に挑戦。","genre":"地雷探索","mobile":true,"svg":true},
+  {"id":"nine-grid","title":"ナンプレ","color":"#9cbaff","desc":"答えはひとつ。メモを使って9×9の盤面を解き明かそう。","genre":"数字パズル","mobile":true,"svg":true},
+  {"id":"flux-drop","title":"FLUX DROP","color":"#ff9673","desc":"光のピースで列を消そう。CPU戦では連続消去で相手に攻撃！","genre":"落ち物パズル","mobile":true,"svg":true},
   {id:"slot-slot-slot", title:"sLot slOt SloT", genre:"スロット", mobile:true,
    desc:"自販機の下で最初の1￠を探そう。27項目の強化と6つのスキルで、5ラインの大当たりを狙え！", color:"#ffda68"},
   {id:"orbit-break", title:"ORBIT BREAK", genre:"3D宇宙戦闘", mobile:true,

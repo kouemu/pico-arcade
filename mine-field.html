@@ -1,0 +1,71 @@
+<!doctype html><html lang=ja><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>マインスイーパー</title><style>
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#202d49,#090d19 75%) fixed;color:white;font:15px system-ui;text-align:center;--a:#56efc2}main{margin:auto;max-width:680px;padding:16px 8px}header{display:flex;justify-content:space-between;font:bold 12px monospace;letter-spacing:1px}a,h1,b{color:var(--a)}h1{font-size:clamp(23px,6vw,34px);margin:18px 0}button,select,input{font:600 15px system-ui;color:white;background:#273551;border:1px solid #425270;border-radius:9px;padding:9px;margin:2px;touch-action:manipulation;cursor:pointer}button:active,.on,#go{background:var(--a);color:#101829}input{width:70px}#bar{margin:14px auto;font:bold 17px monospace;color:var(--a)}#grid{display:grid;margin:auto;user-select:none;touch-action:manipulation}#grid button{padding:0;margin:0;border-radius:3px;aspect-ratio:1;font-size:clamp(14px,4vw,21px)}p,footer{color:#b9c7df;line-height:1.7;font-size:13px}#msg{font-weight:bold;margin:9px}canvas{max-height:49vh;max-width:46%;border:2px solid #405270;border-radius:9px}#area{overflow:auto;max-height:60vh}footer{white-space:pre-line}</style>
+<main><header><a href="./">‹ PICO ARCADE</a><span id=sync>接続中</span></header><h1>マインスイーパー</h1><div id=settings><select id=level><option>初級<option>中級<option>上級</select><select id=size><option>9×9<option>16×16<option>30×16<option>フリー<option>∞</select><span hidden id=custom><input id=cols type=number value=12>×<input id=rows type=number value=12>（5〜60）</span></div><button id=go>新しく始める</button><div id=bar></div><div id=area><div id=grid></div></div><div id=msg></div><div id=pad></div><p>右クリックまたは旗モードで印を付けます。数字を押すと旗の数が一致した周囲を開きます。∞は矢印で移動。フリーは記録対象外。</p><footer id=records></footer></main>
+<script src="pico-save.js"></script><script>
+const game='mine-field',rand=n=>Math.floor(Math.random()*n),shuffle=a=>{for(let i=a.length-1;i;i--){let j=rand(i+1);[a[i],a[j]]=[a[j],a[i]]}return a},range=n=>Array.from({length:n},(_,i)=>i)
+let start=0,end=false,mode='',scores={},api,chain=Promise.resolve()
+function show(){records.textContent='BEST  /  記録\n'+Object.entries(scores).map(([k,v])=>k+'　'+v).join('　 ')}
+function save(k,v,op='max'){
+chain=chain.then(async()=>{
+ if(!api)api=PicoSave.game(game,await PicoSave.identify())
+ let r=await api.read();scores=JSON.parse(r.data||'{}')
+ if(k){scores[k]=op==='add'?(scores[k]||0)+v:Math[op](scores[k]??v,v);await api.write(r.rev,JSON.stringify(scores))}
+ show();sync.textContent='クラウド同期済み'
+}).catch(()=>sync.textContent='未同期・セーブIDを確認')}
+save()
+function btn(parent,label,fn){let b=document.createElement('button');b.textContent=label;b.onclick=fn;parent.append(b);return b}
+function time(){return start?Math.max(1,Math.ceil((Date.now()-start)/1000)):0}
+function reset(){end=false;start=0;msg.textContent=grid.innerHTML=pad.innerHTML=''}
+
+size.onchange=()=>custom.hidden=size.selectedIndex!==3
+let w,h,inf,free,d,m,opened,flags,total,ox,oy,flag,tiles
+const near=(x,y)=>range(9).filter(i=>i!==4).map(i=>[x+i%3-1,y+Math.floor(i/3)-1]).filter(([a,b])=>inf||a>=0&&b>=0&&a<w&&b<h)
+function cell(x,y){return m[x+','+y]??={bomb:inf&&Math.random()<d}}
+function move(x,y){ox+=x;oy+=y;draw()}
+function play(x,y,f){
+ if(end)return
+ let c=cell(x,y)
+ if(f){if(!c.open){flags+=c.flag?-1:1;c.flag=!c.flag}return draw()}
+ if(c.flag)return
+ if(!start){
+ start=Date.now()
+ let safe=[[x,y],...near(x,y)]
+ if(inf)safe.forEach(p=>cell(...p).bomb=false)
+ else shuffle(range(w*h).filter(i=>!safe.some(([a,b])=>a+b*w===i))).slice(0,total).forEach(i=>cell(i%w,Math.floor(i/w)).bomb=true)
+ }
+ let q=[[x,y]]
+ if(c.open){q=near(x,y);if(q.filter(p=>cell(...p).flag).length!==c.n)return}
+ while(q.length){
+ let [a,b]=q.pop(),t=cell(a,b)
+ if(t.open||t.flag)continue
+ t.open=true
+ if(t.bomb){end=true;msg.textContent='地雷！　安全マス '+opened;break}
+ opened++
+ let ns=near(a,b);t.n=ns.filter(p=>cell(...p).bomb).length
+ if(!t.n)q.push(...ns)
+ }
+ if(inf){clearTimeout(window.delay);window.delay=setTimeout(save.bind(null,mode,opened),500)}
+ else if(!end&&opened===w*h-total){end=true;msg.textContent='クリア！ '+time()+'秒';if(!free)save(mode+' 秒',time(),'min')}
+ draw()
+}
+function stats(){bar.textContent=(inf?'∞  '+opened+' マス':'⚑ '+(total-flags))+'   /   '+time()+' s'}
+setInterval(()=>{if(!end)stats()},500)
+function draw(){stats();tiles.forEach((b,i)=>{
+ let c=cell(ox+i%w,oy+Math.floor(i/w))
+ b.style.background=c.open?'#101a30':'#334968'
+ b.textContent=end&&c.bomb?'💥':c.flag?'🚩':c.open?c.n||'':''
+ b.style.color=['','#76caff','#65ffbb','#ff8977','#cfadff'][c.n]||'white'
+})}
+go.onclick=()=>{
+ reset();let s=size.selectedIndex,clamp=n=>Math.min(60,Math.max(5,Math.floor(+n)))
+ inf=s===4;free=s===3;w=[9,16,30,clamp(cols.value),11][s];h=[9,16,16,clamp(rows.value),11][s]
+ mode=level.value+' '+size.value;d=[.12,.17,.22][level.selectedIndex];total=Math.round(w*h*d)
+ m={};opened=flags=ox=oy=0;flag=false
+ grid.style.width='min(100%,'+w*39+'px)';grid.style.minWidth=w*27+'px';grid.style.gridTemplateColumns='repeat('+w+',1fr)'
+ tiles=range(w*h).map(i=>{let act=f=>play(ox+i%w,oy+Math.floor(i/w),f),b=btn(grid,'',()=>act(flag));b.oncontextmenu=e=>{e.preventDefault();act(true)};return b})
+ let toggle=btn(pad,'⚑ 旗モード',()=>toggle.classList.toggle('on',flag=!flag))
+ if(inf)['←','↑','↓','→'].forEach((k,i)=>btn(pad,k,()=>move([-5,0,0,5][i],[0,-5,5,0][i])))
+ draw()
+}
+go.click()
+</script></html>
