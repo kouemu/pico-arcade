@@ -1,11 +1,13 @@
 <!doctype html><html lang="ja"><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>MERGE 3 | PICO ARCADE</title>
 <style>
 *{box-sizing:border-box}body{background:radial-gradient(ellipse at top,#302249,#101022 75%) fixed;color:#fff;margin:0;font:14px system-ui;text-align:center}main{width:min(94vw,470px,65vh);margin:auto;padding:16px 0}header,section{display:flex;align-items:center;justify-content:space-between}a,small{color:#ffbc88;font:bold 12px monospace;text-decoration:none}header{font-size:12px;color:#ccc1eb}h1{font:900 32px system-ui;letter-spacing:-1px;margin:14px 0}em{color:#ff9867}b{display:block;font:700 19px monospace}#board{position:relative;aspect-ratio:1;background:#161329;border:1px solid #57446c;border-radius:20px;touch-action:none;user-select:none;container-type:inline-size;overflow:hidden}i,span.tile{position:absolute;width:18%;height:18%;border-radius:13%;background:#29243f;display:grid;place-items:center;font:900 8cqw system-ui;color:#20182e;transition:left .15s,top .15s}span.tile{box-shadow:inset 0 -4px #0002}button{background:#392e53;color:white;border:0;font:bold 17px system-ui;border-radius:12px;padding:10px 4%;margin:3px;touch-action:manipulation}#again{font-size:13px;background:#ffad78;color:#23172d}p{color:#d1c8e2;font-size:13px;line-height:1.65}#note{margin:10px 0;color:#ffcc9a;font-weight:bold}@media(prefers-reduced-motion:reduce){span.tile{transition:none}}
-nav{display:flex;margin-bottom:8px}nav button{flex:1;font-size:clamp(11px,3.4vw,15px);padding:10px 0}button[aria-pressed=true]{background:#ffb675;color:#23172d}#board strong{position:absolute;inset:38% 0 auto;background:#301847ee;color:#ffda82;font:900 7cqw system-ui;padding:4%;pointer-events:none;z-index:2}</style><main><header><a href="./">‹ PICO ARCADE</a><div id=statusText>接続中</div></header>
+nav{display:flex;margin-bottom:8px}nav button{flex:1;font-size:clamp(11px,3.4vw,15px);padding:10px 0}button[aria-pressed=true]{background:#ffb675;color:#23172d}#board strong{position:absolute;inset:38% 0 auto;background:#301847ee;color:#ffda82;font:900 7cqw system-ui;padding:4%;pointer-events:none;z-index:2}dialog{width:min(90vw,350px);padding:24px 16px;border:1px solid #95638f;border-radius:22px;color:white;background:#221b39;box-shadow:0 20px 65px #09021488}
+dialog::backdrop{background:#090618aa}dialog h2{margin:6px 0;font-size:24px}dialog output{display:block;color:#ffbc88;font-size:32px;font-weight:900;margin:4px 0 20px}dialog button{font-size:15px;padding:12px}#retry{background:#ffb675;color:#20182e}
+</style><main><header><a href="./">‹ PICO ARCADE</a><div id=statusText>接続中</div></header>
 <section><h1>MERGE <em>3</em></h1><div><small>SCORE</small><b id=points>0</b></div><div><small>BEST</small><b id=best>0</b></div></section>
 <nav><button data-n="4">既存モード 4×4</button><button data-n="5">オリジナル 5×5</button></nav><div id=board></div><div id=note role=status></div>
 <div id=keys><button>←</button><button>↑</button><button>↓</button><button>→</button><button id=again>リセット</button></div>
-<p>スワイプか矢印キーで全体を移動。<br>同じ数字が重なると合体し、できた数字が得点に。<br><b id=rule></b></p></main>
+<p>スワイプか矢印キーで全体を移動。<br>同じ数字が重なると合体し、できた数字が得点に。<br><b id=rule></b></p></main><dialog id="finish" aria-labelledby="endTitle" aria-describedby="endInfo"><small>GAME OVER</small><h2 id="endTitle">詰みです！</h2><p id="endInfo">どの方向にも動かせません。</p><small>最終スコア</small><output id="totalScore"></output><form method="dialog"><button autofocus>盤面を見る</button><button id="retry" type="button">もう一度遊ぶ</button></form></dialog>
 <script src="pico-save.js"></script><script>
 function slide(a,d,N=Math.sqrt(a.length)){
  let next=Array(N*N).fill(0),gain=0,pops=[],bursts=[],moves=[]
@@ -49,7 +51,7 @@ function choose(n){
  if(n===N)return
  cancelMotion()
  if(active)Object.assign(active,{a,score})
- N=n;active=modes[n];origin=null;board.replaceChildren()
+ over=false;N=n;active=modes[n];origin=null;board.replaceChildren()
  document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.n===N))
  rule.textContent=N===4?'2,048 同士は消滅！ 1組につき +65,536点':'3 → 6 → 12 → 24 … 目標は 1,536！'
  for(let i=0;i<N*N;i++){let el=document.createElement('i');place(el,i);board.append(el)}
@@ -74,8 +76,14 @@ function draw(pops=[],hidden=-1){
  if(k<0){board.append(el);el.animate([{transform:pops.includes(i)?'scale(1.16)':'scale(.6)'},{transform:'scale(1)'}],160)}
  })
  old.forEach(el=>el.remove());points.textContent=score
+ if(hidden!==-1)return
+ let previous=over
  over=![0,1,2,3].some(d=>slide(a,d).changed)
- note.textContent=over?'終了！　得点 '+score:N===4?'最大タイル　'+Math.max(...a).toLocaleString()+' / 2,048':Math.max(...a)>=1536?'目標達成！ さらに続けられます':'最大タイル　'+Math.max(...a)+' / 1,536'
+ if(over&&!previous){
+  totalScore.textContent=score.toLocaleString()+' 点'
+  finish.showModal()
+ }
+ note.textContent=over?'詰みです！　得点 '+score:N===4?'最大タイル　'+Math.max(...a).toLocaleString()+' / 2,048':Math.max(...a)>=1536?'目標達成！ さらに続けられます':'最大タイル　'+Math.max(...a)+' / 1,536'
 }
 let moving=false,queued=null,landing,reveal
 function cancelMotion(){
@@ -109,9 +117,10 @@ function move(d){
  if(score>active.best){active.best=score;display(active);syncBest()}
 }
 function fresh(){cancelMotion();board.replaceChildren(...board.querySelectorAll('i'));a=Array(N*N).fill(0);score=0;spawn();spawn();draw()}
+retry.onclick=()=>{finish.close();fresh()}
 again.onclick=()=>{if(over||!score||confirm('現在のゲームを終了しますか？'))fresh()}
 ;['Left','Up','Down','Right'].forEach((s,i)=>keys.children[i].onclick=()=>move([0,2,3,1][i]))
-onkeydown=e=>{let d=['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].indexOf(e.key);if(d>=0){e.preventDefault();move(d)}}
+onkeydown=e=>{if(finish.open)return;let d=['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].indexOf(e.key);if(d>=0){e.preventDefault();move(d)}}
 board.onpointerdown=e=>{if(e.isPrimary){origin=e;board.setPointerCapture(e.pointerId)}}
 board.onpointercancel=()=>origin=null
 board.onpointerup=e=>{
