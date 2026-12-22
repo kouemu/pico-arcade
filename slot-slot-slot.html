@@ -153,6 +153,7 @@ const field=$('field'),rand=n=>Math.floor(Math.random()*n)
 function item(i){return {x:(i%3+.24+.52*Math.random())/3,y:(Math.floor(i/3)+.26+.48*Math.random())/2,t:i===0||i===4?0:i===2?1:i===5?2+rand(3):rand(5)}}
 let items=Array.from({length:6},(_,i)=>item(i)),timer,near,dist,active=null
 function stopScan(){clearTimeout(timer);timer=null;active=null;$('meter').value=0}
+const soundRadius=.16
 function ping(){
 let t=items[near].t
 tone([1350,470,115,170,235][t],['sine','triangle','sawtooth','triangle','square'][t],.075)
@@ -164,6 +165,7 @@ let ds=items.map(o=>Math.hypot(o.x-x,(o.y-y)*r.height/r.width)),old=near,prev=di
 dist=Math.min(...ds);near=ds.indexOf(dist)
 $('meter').value=Math.min(100,Math.max(0,146-dist*400))
 field.textContent=dist<.115?'●　回収できる！':'＋　＋　＋'
+if(dist>soundRadius){clearTimeout(timer);timer=null;return}
 if(!timer||old!==near||prev>=.115&&dist<.115){clearTimeout(timer);ping()}}
 field.onpointerdown=e=>{if(!e.isPrimary)return;active=e.pointerId;field.setPointerCapture(active);scan(e)}
 field.onpointermove=e=>{if(e.isPrimary&&(e.pointerType==='mouse'||active===e.pointerId))scan(e)}
