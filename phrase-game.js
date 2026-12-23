@@ -15,26 +15,65 @@ let ctx,bus,noise,bpm,beat,start,beats,bars,n,pp,mix,stock,used,options,choice,c
 const pick=a=>a[Math.floor(Math.random()*a.length)]
 function shuffle(a){for(let i=a.length-1;i;i--){let j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 function label(t,i){return i<0?'無音':t===3?patterns[i].split('').map(d=>key[2].split(' ')[d-1]).join(' · '):names[t][i]}
+let lastGrade=0
+const signed=x=>(x>=0?'+':'')+x
+// Compare four bars, onset overlap, or four attributes of a voicing.
+const features=[
+ ['root full block close','root full arp close','third full block close','fifth full block close','root open block fifth'],
+ ['off short chord full','on long chord full','sixteenth short single full','on long chord fifth','late short chord full'],
+ ['root eighth on same','fifth quarter on same','root eighth on octave','third whole on same','root eighth off same'],
+ ['third ah on low','root oh on low','fifth ah on low','third oh off low','root ah on high']
+]
+function grade(t,i,g){
+ if(i===g)return 10
+ if(i<0||g<0)return -14
+ let match=0
+ if(t<3){
+ let both=0,either=0
+ for(let j=0;j<16;j++){
+ const a=eventAt(t,i,j),b=eventAt(t,g,j)
+ if(a||b)either++
+ if(a&&b)both++
+ }
+ match=Math.round(4*both/either)
+ }else{
+ const parts=x=>t===3?[...patterns[x]]:features[t-4][x].split(' ')
+ const wanted=parts(g)
+ match=parts(i).filter((v,j)=>v===wanted[j]).length
+ }
+ return -14+6*Math.min(3,match)
+}
 function brief(){
- if(!deck.length)deck=shuffle([0,1,2,3,4,5,6,7,3])
- part=deck.pop()
- if(n===1&&part===3&&deck.length===8){let j=deck.findIndex(v=>v!==3);part=deck[j];deck[j]=3}
- let pool=prompts[part].map((_,i)=>i).filter(i=>i!==mix[part])
- goal=mix[part]>=0&&Math.random()<.12?-1:pick(pool)
- let count=pick([3,4,5])
- let wrong=shuffle(pool.filter(i=>i!==goal))
- if(goal>=0&&(Math.random()<.24||wrong.length<count-1))wrong.splice(Math.floor(Math.random()*(count-1)),0,-1)
- options=shuffle([goal,...wrong.slice(0,count-1)]).map(i=>({i,f:Math.random()<.68?0:pick([1,2,3,4,5])}))
+ const count=lastGrade>=8?5:lastGrade<=-8?3:4
+ if(!deck.length)deck=shuffle([0,1,2,3,4,5,6,7])
+ if(n===1&&deck.at(-1)===3)deck.unshift(deck.pop())
+ const first=deck.pop(),second=pick(tracks.map((_,t)=>t).filter(t=>t!==first&&(n>1||t!==3)))
+ let tasks=[],pool=[]
+ for(const t of [first,second]){
+ const ids=prompts[t].map((_,i)=>i).filter(i=>i!==mix[t])
+ let g=mix[t]>=0&&Math.random()<.1?-1:pick(ids),desc=''
+ if(t===6&&mix[0]===0&&mix[t]!==4){g=4;desc='四つ打ちキックの中間だけで基音を弾く'}
+ if(t===7&&mix[6]===3&&mix[t]!==0){g=0;desc='ベースと同じ音名をア母音で重ねる'}
+ if(t===5&&mix[4]===4&&mix[t]!==3){g=3;desc='シンセと同じ二音を重ねる'}
+ tasks.push('<div><b>'+tracks[t]+'</b> '+(g<0?'このパートを休ませる':(t===3?'Key '+key[0]+' major ｜ ':'')+(desc||prompts[t][g]))+'</div>')
+ if(g<0||(mix[t]>=0&&Math.random()<.18))ids.push(-1)
+ for(const i of ids)pool.push({t,i,g,score:grade(t,i,g)})
+ }
+ shuffle(pool)
+ const best=pool.find(o=>o.score===10)
+ const worst=pick(pool.filter(o=>o.score<=-8))
+ if(!worst)return brief()
+ options=[best,worst]
+ if(best.t===worst.t)options.push(pool.find(o=>o.t!==best.t&&o.score!==10))
+ for(const o of pool.filter(o=>Math.abs(o.score)<=4).concat(pool)){
+ if(options.length>=count)break
+ if(!options.includes(o)&&o.score!==10)options.push(o)
+ }
+ shuffle(options).forEach(o=>o.f=Math.random()<.68?0:pick([1,2,3,4,5]))
  choice=null;used=new Set()
- let link=''
- if(part===6&&mix[0]===0&&mix[6]!==4){goal=4;link='四つ打ちキックの中間だけで、ベースに根音を弾かせる'}
- if(part===7&&mix[6]===3&&mix[7]!==0){goal=0;link='ベースが伸ばす音と同じ音名を、ア母音で重ねる'}
- if(part===5&&mix[4]===4&&mix[5]!==3){goal=3;link='シンセの構成音を増やさず、ギターで同じ二音を重ねる'}
- if(link&&!options.some(o=>o.i===goal))pick(options).i=goal
- $('task').textContent=link||(part===3?'Key '+key[0]+' major ｜ ':'')+(goal<0?tracks[part]+' のパートを完全に休ませる':prompts[part][goal])
- if(part<3&&goal>=0)$('task').textContent='4/4基準 ｜ '+$('task').textContent.replace('4/4の','').replace('4/4で','')
+ $('task').innerHTML=tasks.join('')
  $('choices').style.setProperty('--n',options.length)
- $('choices').innerHTML=options.map(({i,f},j)=>'<button><small>'+(j+1)+' '+tracks[part]+'</small>'+label(part,i)+'<em>＋ '+fx[f]+'</em></button>').join('')
+ $('choices').innerHTML=options.map(({i,f,t:part},j)=>'<button><small>'+(j+1)+' '+tracks[part]+'</small>'+label(part,i)+'<em>＋ '+fx[f]+'</em></button>').join('')
  Array.from($('choices').children).forEach((b,j)=>b.onclick=()=>select(j))
  $('round').textContent='COOL / '+String(n).padStart(2,'0')
  $('pts').textContent=pp+' PP';$('pp').value=pp
@@ -42,7 +81,7 @@ function brief(){
 }
 function select(j){
  if(!active||paused||choice||!options[j]||ctx.currentTime>=end())return
- choice=options[j];correct=choice.i===goal
+ choice=options[j];part=choice.t;goal=choice.g;correct=choice.score>=8
  stock[choice.f]++
  Array.from($('choices').children).forEach((b,i)=>{b.disabled=true;if(i===j)b.className='on'})
  $('status').textContent='選択済み';items()
@@ -57,7 +96,9 @@ function items(){
  stock[f]--;used.add(f);items()})
 }
 function finish(){
- let delta=choice?correct?5:-15:-30
+ lastGrade=choice?choice.score:-30
+ if(!choice){let best=options.find(o=>o.score===10);part=best.t;goal=best.g}
+ let delta=lastGrade>0?lastGrade/2:lastGrade
  if(delta<0&&used.has(1))delta=Math.ceil(delta/2)
  if(used.has(2))delta+=4
  if(used.has(3))delta-=2
@@ -71,11 +112,11 @@ function finish(){
  ['毎拍2回の根音','第5音が最低音','同じ音名で12半音差','第3音が最低音','裏拍だけで発音'],
  ['第3音が長短を決める','基本形の最低音は根音','完全5度は7半音','第1転回形の最低音は第3音','12半音は1オクターブ']
  ][part-4][goal]
- $('log').textContent=(choice?correct?'正解':'不正解':'未選択')+' '+(pp>=old?'+':'')+(pp-old)+' PP ｜ '+tracks[part]+' 正解 '+label(part,goal)+'（'+hint+'）'
+ $('log').textContent=(choice?'素点 '+signed(lastGrade):'未選択 −30')+' ／ PP '+signed(pp-old)+' ｜ '+tracks[part]+' 目標 '+label(part,goal)+'（'+hint+'）'
  if(!pp){
  recordScore(bpm,n,hits)
  active=false;$('game').hidden=$('pause').hidden=true;$('intro').hidden=false
- $('title').textContent='GAME OVER';$('result').textContent=bpm+' BPM ／ '+n+'クール ／ 正解 '+hits+'回 ｜ '+$('log').textContent
+ $('title').textContent='GAME OVER';$('result').textContent=bpm+' BPM ／ '+n+'クール ／ 成功 '+hits+'回 ｜ '+$('log').textContent
  $('pts').textContent='0 PP';$('pp').value=0;$('play').textContent='再挑戦 ▶';ctx.suspend();return
  }
  start=end();bars=used.has(3)?5:4;beats=used.has(4)?3:4;n++;next=0;brief()
@@ -153,7 +194,7 @@ $('play').onclick=()=>{
  noise=ctx.createBuffer(1,ctx.sampleRate,ctx.sampleRate)
  let a=noise.getChannelData(0),last=0
  for(let j=0;j<a.length;j++){let v=Math.random()-.5;a[j]=v-last;last=v}
- bpm=+$('speed').value;beat=60/bpm;key=pick(keys);start=ctx.currentTime+.08;next=hits=0;deck=[]
+ bpm=+$('speed').value;beat=60/bpm;key=pick(keys);start=ctx.currentTime+.08;next=hits=0;deck=[];lastGrade=0
  mix=Array(8).fill(-1);stock=Array(6).fill(0);bars=beats=4;pp=80;n=1;active=true;paused=false
  $('intro').hidden=true;$('pause').hidden=$('game').hidden=false;$('log').textContent='';$('tempo').textContent=bpm+' BPM'
  brief();draw()

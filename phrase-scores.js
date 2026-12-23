@@ -1,9 +1,9 @@
 const thread='kouemu/pico-arcade',anchor='0e3a9dbe9bc10461c7132bd106f346285c9cfd06'
 $('intro').insertAdjacentHTML('beforeend',`<div id="scores">
 <div class="row"><small id="best"></small><button id="retry">再同期</button></div>
-<p id="sync">サーバーに接続中…</p><p>正解 × 100 ＋ 生存クール × 10（終了クールを除く）</p>
+<p id="sync">サーバーに接続中…</p><p>成功（素点＋10） × 100 ＋ 生存クール × 10（終了クールを除く）</p>
 <nav><button id="mine">個人 TOP 10</button><button id="all">公開 TOP 10 ↻</button></nav>
-<p id="notice"></p><table><thead><tr><th>順位</th><th id="who"></th><th>得点</th><th>正解</th><th>到達</th></tr></thead><tbody id="rows"></tbody></table>
+<p id="notice"></p><table><thead><tr><th>順位</th><th id="who"></th><th>得点</th><th>成功</th><th>到達</th></tr></thead><tbody id="rows"></tbody></table>
 <div id="share" hidden><p>公開ランキングに参加するには、下の自己ベストをコピーして<a href="https://github.com/${thread}/commit/${anchor}#comments" target="_blank" rel="noopener noreferrer">投稿欄 ↗</a>にコメントしてください。GitHubのユーザー名と記録が公開されます。</p>
 <input id="code" readonly aria-label="投稿用の記録"><button id="copy">記録をコピー</button></div></div>`)
 let records=[],pending=[],world=[],globalView=false,notice='',owner='',busy=false
