@@ -47,33 +47,41 @@ function brief(){
  const count=lastGrade>=8?5:lastGrade<=-8?3:4
  if(!deck.length)deck=shuffle([0,1,2,3,4,5,6,7])
  if(n===1&&deck.at(-1)===3)deck.unshift(deck.pop())
- const first=deck.pop(),second=pick(tracks.map((_,t)=>t).filter(t=>t!==first&&(n>1||t!==3)))
+ const first=deck.pop()
+ const parts=[first,...shuffle(tracks.map((_,t)=>t).filter(t=>t!==first&&(n>1||t!==3))).slice(0,count-1)]
  let tasks=[],pool=[]
- for(const t of [first,second]){
+ for(const t of parts){
  const ids=prompts[t].map((_,i)=>i).filter(i=>i!==mix[t])
  let g=mix[t]>=0&&Math.random()<.1?-1:pick(ids),desc=''
  if(t===6&&mix[0]===0&&mix[t]!==4){g=4;desc='四つ打ちキックの中間だけで基音を弾く'}
  if(t===7&&mix[6]===3&&mix[t]!==0){g=0;desc='ベースと同じ音名をア母音で重ねる'}
  if(t===5&&mix[4]===4&&mix[t]!==3){g=3;desc='シンセと同じ二音を重ねる'}
- tasks.push('<div><b>'+tracks[t]+'</b> '+(g<0?'このパートを休ませる':(t===3?'Key '+key[0]+' major ｜ ':'')+(desc||prompts[t][g]))+'</div>')
+ tasks[t]=(g<0?'このパートを休ませる':(t===3?'Key '+key[0]+' major ｜ ':'')+(desc||prompts[t][g]))
  if(g<0||(mix[t]>=0&&Math.random()<.18))ids.push(-1)
  for(const i of ids)pool.push({t,i,g,score:grade(t,i,g)})
  }
  shuffle(pool)
- const best=pool.find(o=>o.score===10)
- const worst=pick(pool.filter(o=>o.score<=-8))
- if(!worst)return brief()
- options=[best,worst]
- if(best.t===worst.t)options.push(pool.find(o=>o.t!==best.t&&o.score!==10))
- for(const o of pool.filter(o=>Math.abs(o.score)<=4).concat(pool)){
- if(options.length>=count)break
- if(!options.includes(o)&&o.score!==10)options.push(o)
+ let worst=pool.find(o=>o.score<=-8)
+ if(!worst){
+ const t=parts.find(t=>mix[t]>=0)??parts[0],ids=prompts[t].map((_,i)=>i).filter(i=>i!==mix[t])
+ if(mix[t]>=0){worst={t,i:ids[0],g:-1,score:-14};tasks[t]='このパートを休ませる'}
+ else for(const g of ids){
+ const i=ids.find(i=>grade(t,i,g)<=-8)
+ if(i!==undefined){worst={t,i,g,score:grade(t,i,g)};tasks[t]=(t===3?'Key '+key[0]+' major ｜ ':'')+prompts[t][g];break}
  }
+ }
+ const best=pool.find(o=>o.t!==worst.t&&o.score===10)
+ options=parts.map(t=>{
+ if(t===worst.t)return worst
+ if(t===best.t)return best
+ const other=pool.filter(o=>o.t===t&&o.score!==10)
+ return other.find(o=>Math.abs(o.score)<=4)||other[0]
+ })
  shuffle(options).forEach(o=>o.f=Math.random()<.68?0:pick([1,2,3,4,5]))
  choice=null;used=new Set()
- $('task').innerHTML=tasks.join('')
+ $('task').textContent=count+'種類の中から、指示に最も合う音を1つ選択'
  $('choices').style.setProperty('--n',options.length)
- $('choices').innerHTML=options.map(({i,f,t:part},j)=>'<button><small>'+(j+1)+' '+tracks[part]+'</small>'+label(part,i)+'<em>＋ '+fx[f]+'</em></button>').join('')
+ $('choices').innerHTML=options.map(({i,f,t:part},j)=>'<button><small>'+(j+1)+' '+tracks[part]+'</small><span class="brief">'+tasks[part]+'</span><strong>'+label(part,i)+'</strong>'+'<em>＋ '+fx[f]+'</em></button>').join('')
  Array.from($('choices').children).forEach((b,j)=>b.onclick=()=>select(j))
  $('round').textContent='COOL / '+String(n).padStart(2,'0')
  $('pts').textContent=pp+' PP';$('pp').value=pp
