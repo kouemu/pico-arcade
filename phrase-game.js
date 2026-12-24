@@ -1,3 +1,4 @@
+let immortal=false
 const $=id=>document.getElementById(id), tracks=['Kick','Snare','Hi-Hat','Synth','Guitar','Bass','Vocal'], fx=['なし','ドラムフィル','グリッサンド','溜め','ワルツ','アンコール']
 const names=[['四つ打ち','1・3拍','全拍の裏','1拍目のみ','全拍の表＋裏'],['2・4拍','3拍目のみ','1・3拍','全拍の裏','各拍の末尾16分'],['8分刻み','16分刻み','8分裏のみ','各拍の第2・4の16分','4分刻み'],['小節頭','16分','小節頭','小節頭','小節頭'],['8分裏','表拍','16分','表拍','各拍末16分'],['8分','4分','8分','小節頭','8分裏'],['Ah 持続','Oh 持続','Ah 持続','Oh 裏拍','Ah 持続']]
 // Original patches at their original untransposed pitches. Each entry is independent.
@@ -87,6 +88,10 @@ function brief(){
  return other.find(o=>Math.abs(o.score)<=4)||other[0]
  })
  shuffle(options).forEach(o=>o.f=Math.random()<.68?0:pick([1,2,3,4,5]))
+ showCards(tasks)
+}
+function showCards(tasks){
+ const count=options.length
  choice=null;used=new Set()
  $('task').textContent=count+'種類の中から、指示に最も合う音を1つ選択'
  $('choices').style.setProperty('--n',options.length)
@@ -122,7 +127,7 @@ function finish(){
  if(used.has(4))delta+=6
  if(used.has(5)&&choice&&correct)delta+=5
  if(choice){mix[part]=choice.i;if(correct)hits++}
- let old=pp;pp=Math.max(0,Math.min(100,pp+delta))
+ let old=pp;pp=immortal?Math.min(100,pp+delta):Math.max(0,Math.min(100,pp+delta))
  const hint=goal<0?'休符のみ':part<3?Array.from({length:16},(_,s)=>eventAt(part,goal,s)?'●':'·').join('').match(/.{4}/g).join(' '):[
  ['最低音は根音','根音から第5音を経て第3音へ','第3音が最低音','第5音が最低音','第3音を省略'],
  ['各拍の裏で発音','各拍の頭で発音','1拍に4音','第3音を省略','裏拍からさらに16分遅く発音'],
@@ -130,13 +135,13 @@ function finish(){
  ['第3音が長短を決める','基本形の最低音は根音','完全5度は7半音','第1転回形の最低音は第3音','12半音は1オクターブ']
  ][part-3][goal]
  $('log').textContent=(choice?'素点 '+signed(lastGrade):'未選択 −30')+' ／ PP '+signed(pp-old)+' ｜ '+tracks[part]+' 目標 '+label(part,goal)+'（'+hint+'）'
- if(!pp){
+ if(!immortal&&!pp){
  recordScore(bpm,n,hits)
  active=false;$('game').hidden=$('pause').hidden=true;$('intro').hidden=false
  $('title').textContent='GAME OVER';$('result').textContent=bpm+' BPM ／ '+n+'クール ／ 成功 '+hits+'回 ｜ '+$('log').textContent
  $('pts').textContent='0 PP';$('pp').value=0;$('play').textContent='再挑戦 ▶';ctx.suspend();return
  }
- start=end();bars=used.has(3)?5:4;beats=used.has(4)?3:4;n++;next=0;brief()
+ start=end();bars=used.has(3)?5:4;beats=used.has(4)?3:4;n++;next=0;brief();if(immortal)checkpoint()
 }
 function tone(t,h,d,v,type='sine',drop=0){
  let o=type==='noise'?ctx.createBufferSource():ctx.createOscillator(),g=ctx.createGain()
@@ -208,7 +213,9 @@ function tick(){
  if(now>=end()-beat&&$('lock').textContent!=='受付終了')items()
 }
 setInterval(tick,12)
-$('play').onclick=()=>{
+$('play').onclick=()=>beginSession(null)
+function beginSession(saved){
+ immortal=$('mode').value==='infinite'
  if(ctx)ctx.close()
  ctx=new AudioContext();ctx.resume();bus=ctx.createGain();bus.gain.value=$('vol').value/100
  bus.connect(ctx.createDynamicsCompressor()).connect(ctx.destination)
@@ -216,9 +223,21 @@ $('play').onclick=()=>{
  let a=noise.getChannelData(0),last=0
  for(let j=0;j<a.length;j++){let v=Math.random()-.5;a[j]=v-last;last=v}
  bpm=+$('speed').value;beat=60/bpm;start=ctx.currentTime+.08;next=hits=0;deck=[];lastGrade=0
- mix=Array(tracks.length).fill(-1);stock=Array(6).fill(0);bars=beats=4;pp=80;n=1;active=true;paused=false
+ mix=Array(tracks.length).fill(-1);stock=Array(6).fill(0);bars=beats=4;pp=immortal?0:80;n=1;active=true;paused=false
+ $('pause').textContent='休止';$('items').inert=$('choices').inert=false
+ $('inRun').hidden=!immortal
+ $('pp').hidden=immortal
+ if(saved){
+  ;({pp,n,hits,mix,stock,bars,beats,lastGrade,deck,options}=structuredClone(saved))
+ }
  $('intro').hidden=true;$('pause').hidden=$('game').hidden=false;$('log').textContent='';$('tempo').textContent=bpm+' BPM'
- brief();draw()
+ if(saved)showCards(prompts.map((list,t)=>{
+  const o=options.find(x=>x.t===t)
+  return o?(o.g<0?'このパートを休ませる':list[o.g]):''
+ }))
+ else brief()
+ if(immortal)checkpoint()
+ draw()
 }
 $('vol').oninput=()=>{if(bus)bus.gain.value=$('vol').value/100}
 $('pause').onclick=()=>{
@@ -234,7 +253,7 @@ function draw(){
  let left=w<600?151:231,row=h/tracks.length,pos=active?Math.max(0,(ctx.currentTime-start)/beat):0
  let unit=(w-left)/(bars*beats*4)
  $('time').textContent=beats+'/4　 BAR '+Math.min(bars,1+Math.floor(pos/beats))+' / '+bars+'　 ♩'+(1+Math.floor(pos)%beats)
- $('round').textContent='C'+n+' · '+(hits*100+10*(n-1))+' pt'
+ $('round').textContent=(immortal?'∞ C':'C')+n+' · '+(hits*100+10*(n-1))+' pt'
  let colors=['#ff937b','#ffaabc','#ffcf76','#a894ff','#73c2ff','#60e8cf','#fb91d1']
  mix.forEach((i,k)=>{
  let y=row*k;a.font='bold '+(w<600?10:13)+'px system-ui';a.fillStyle=colors[k];a.fillText(tracks[k],0,y+row*.67)
