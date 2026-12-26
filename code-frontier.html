@@ -7,16 +7,16 @@
 <div id=status></div>
 <main hidden id=game><div>
 <article><canvas width=960 height=492 id=scene aria-label="シェルターと探索映像"></canvas><div class=spread id=feed><small>ドラッグで視点回転</small><div class=row><button id=replay>録画再生</button><input type=range id=seek min=0 value=0 aria-label="録画位置"><button id=home>基地</button></div></div></article>
-<section id=atlas><div class=spread><h2>測量図　<small>北 ↑</small></h2><b id=count></b></div><hr><div id=survey><div id=map></div><div><h3 id=place></h3><p id=detail></p><hr><p class=sub>⌂ 基地　· 未測量<br>◆ 部品　✚ 食料　● 水<br>緑は浄化中。外周は耐蝕シール必須。</p></div></div><div id=hint></div></section>
+<section id=atlas><div class=spread><h2>測量図　<small>北 ↑</small></h2><b id=count></b></div><hr><div id=survey><div id=map style="display:block;position:relative;aspect-ratio:1;border-radius:8px;background:repeating-radial-gradient(circle,#0c1721 0 10.4%,#263941 10.5% 10.7%)"></div><div><h3 id=place></h3><p id=detail></p><hr><p class=sub>⌂ 基地　· 未測量<br>◆ 部品　✚ 食料　● 水<br>赤は障害壁。緑は浄化中。外周は耐蝕シール必須。</p></div></div><div id=hint></div></section>
 <section id=records><h2>帰還レポート</h2><div id=log></div></section>
 </div><div>
-<section><div class=spread><span id=clock></span><span id=badge></span></div><div id=mission></div><progress id=progress max=81></progress><div id=power></div><div class=row><button class=go id=launch>出撃</button><button id=recall>帰還</button><button id=pause>一時停止</button><select id=speed aria-label="ゲーム速度"><option value=1>1倍速</option><option value=4>4倍速</option><option value=12>12倍速</option></select><button id=wait>5分経過</button></div><div id=msg role=status></div></section>
+<section><div class=spread><span id=clock></span><span id=badge></span></div><div id=mission></div><progress id=progress max=81></progress><div class=row><small id=health></small><button id=fix>修理 ◆1</button><button id=repair>応急処置</button></div><div id=power></div><div class=row><button class=go id=launch>出撃</button><button id=recall>帰還</button><button id=pause>一時停止</button><select id=speed aria-label="ゲーム速度"><option value=1>1倍速</option><option value=4>4倍速</option><option value=12>12倍速</option></select><button id=wait>5分経過</button></div><div id=msg role=status></div></section>
 <section><nav><button data-tab=code>コード</button><button data-tab=work>改造</button><button data-tab=syntax>言語仕様</button><button data-tab=guide>運用手帳</button></nav>
 <div id=code><div class=spread><h3>制御プログラム</h3><small>RAM 256 × 32bit</small></div>
 <textarea id=src spellcheck=false autocorrect=off autocapitalize=off wrap=off aria-label="制御プログラム"></textarea>
-<div class=row><button id=check>構文・PC確認</button><button id=example>初期コード</button><button id=clear>消去</button></div>
-<div class="sub" id=lengthInfo></div><pre hidden id=listing></pre><hr><p id=ports></p><p class=sub>出撃ごとにRAMはゼロに戻ります。初期コードは東へ3区画移動し、部品を最大6個持ち帰ります。</p></div>
-<div hidden id=work><div class=spread><h2 id=lab></h2><button id=upgrade></button></div><p id=labtxt></p><hr><div class=spread><h3 id=dimensions></h3><button id=expand></button></div><div id=board></div><div id=placement></div><div class=row><button id=remove>取り外す</button><button id=turn>回転</button></div><div id=shop></div><div id=wiring></div></div>
+<div class=row><button id=check>構文・PC確認</button><button id=example>初期コード</button><button id=sensorDemo>測距サンプル</button><button id=clear>消去</button></div>
+<div class="sub" id=lengthInfo></div><pre hidden id=listing></pre><details hidden id=archive><summary>更新前のコード（この端末）</summary><pre id=prevCode></pre></details><hr><p id=ports></p><p class=sub>出撃ごとにRAMはゼロに戻ります。初期コードは最初の部品に接近し、回収します。食料や水を追い続ける場合は対象抽出チップを使用してください。ピン仕様は「言語仕様」を参照。</p></div>
+<div hidden id=work><div class=spread><h2 id=lab></h2><button id=upgrade></button></div><p id=labtxt></p><hr><div class=spread><h3 id=dimensions></h3><button id=expand></button></div><div id=board></div><div id=placement></div><div class=row><button id=remove>取り外す</button><button id=turn>回転</button></div><hr><div class=spread><select id=family aria-label="モジュール分類"></select><small id=inventory></small></div><div id=shop></div><div id=wiring></div></div>
 <div hidden id=syntax>
 <h3>メモリと実行順</h3><p>1行1命令。クラウド用のコード上限は保存形式で5,500バイト。行末の ; は省略可。// から行末、/* から */ まではコメント。宣言は先頭にまとめます。名前は英字または _ で始め、以後は数字も使用可。大文字と小文字は区別します。</p>
 <pre>#pc:0
@@ -28,22 +28,31 @@ pc=if(big(data[0],4),3,0)
 set(1,3,1)</pre>
 <p>符号付き32ビット整数。加減算は32ビットで折り返します。配列は添字0からで、上の例は2〜9番地を使用。添字には式も指定可能です。配列名だけなら先頭要素を参照します。</p>
 <p>0番地はPC。空行・コメント・宣言を除く最初の命令が0です。通常は1ずつ増え、PCに代入すると指定先へ直接移ります。末尾、電池切れ、範囲外で帰還。構文・PC確認で命令番号を表示します。</p>
-<h3>命令一覧</h3><p>if(条件,A,B)　非ゼロならA、ゼロならB。選んだ式だけを実行。ほかの引数は左から評価します。</p><p>add(A,B)　A+B　／　sub(A,B)　A−B</p><p>is(A,B)　等しいと1　／　not(A,B)　異なると1<br>big(A,B)　A＞Bで1　／　inv(A)　ゼロで1<br>各比較で条件が成立しない場合は0です。</p><p>get(行,列)　入力を読む。非入力ピンは実装済み1、空き0。<br>set(行,列,値)　出力を実行。成功1、失敗・値0は0。1行につき成功する出力は1回です。</p>
-<h3>配線とループの例</h3><p>座標は1から。改造タブに現在のピン一覧があります。初期配線で北へ進み、Zが1になったら部品回収を試みて帰還する例です。</p>
+<h3>命令一覧</h3><p>if(条件,A,B)　非ゼロならA、ゼロならB。選んだ式だけを実行。ほかの引数は左から評価します。</p><p>add(A,B)　A+B　／　sub(A,B)　A−B</p><p>is(A,B)　等しいと1　／　not(A,B)　異なると1<br>big(A,B)　A＞Bで1　／　inv(A)　ゼロで1<br>各比較で条件が成立しない場合は0です。</p><p>get(行,列)　入力を読む。非入力ピンは実装済み1、空き0。<br>set(行,列,値)　出力を実行。成功1、失敗・値0は0。1行につき有効な出力は1回。対象抽出チップや設定ピンには0も送れます。</p>
+<h3>配線とループの例</h3><p>座標は1から。改造タブに現在のピン一覧があります。初期配線で視覚処理チップの出力を読み、前方を確認して進む例です。</p>
 <pre>#pc:0
-set(1,1,1)
-pc=if(big(get(2,2),1),0,2)
-set(1,2,1)
-set(1,3,1)</pre></div>
-<div hidden id=guide><h2>居住者 04 ／ 生存記録</h2><p>外気の毒性が上がり、地上に出られるのは相棒の探査機だけになった。シェルターを維持しながら全81区画を測量する。</p>
-<p><b>01　出撃</b>　基地は (4,4)。座標は東にX、南にZが増えます。最初は画面を見ずに命令を書き、帰還レポートで結果を確認します。北隣は食料、南隣は水、東3区画は部品です。</p>
-<p><b>02　補給</b>　初期装備で回収できるのは部品2個。食料と水には培養槽と浄水器が必要です。現地で各モジュールの先頭ピンに1を書き込むと6個ずつ入手できます。資源は5分で再生。食料は15分、水は10分ごとに1消費。どちらかが尽きると次の出撃の電池が15減ります。予備電源で必ず帰還できます。</p>
+#eye[3]:1
+eye[0]=get(2,1)
+eye[1]=get(2,2)
+eye[2]=get(2,3)
+if(eye[2],set(1,1,eye[0]),0)
+if(eye[2],set(1,2,80),0)</pre>
+<h3>初期ピン　行,列</h3>
+<p>1,1　旋回。右＋、左−の相対角度。読み取りは直前の速度（cm/s）。<br>1,2　前進。正の速度で1秒走行して停止。読み取りはモーター温度。<br>1,3　部品を回収。読み取りは車体耐久度。<br>1,4　帰還。読み取りは残電池。</p>
+<p>2,1〜3　水平角（右＋）／仰角（上＋）／検出（1または0）。視野は左右55°、740cm以内。近くて正面に近い対象を優先。壁の裏は検出不可。65cm以内は足元として横角0。<br>初期は資源のある測点が対象。対象抽出チップを追加すると検索対象を変更できます。0全測点、1部品、2食料、3水、4未測量。</p>
+<p>3,1　方位（北0°、東90°）<br>レーザー距離計は対象距離・正面の壁までの距離をcmで取得。GPS受信機は基地からの東方向Xと南方向Zをcmで取得。改造タブでモジュールを選ぶと使い方を確認できます。</p>
+<h3>危険域と強化</h3>
+<p>速度160超で転倒。姿勢制御で防止。240超で回路焼損。保護回路は240に制限。進路上の壁に接触すると速度の二乗に応じて損傷し、損傷20以上で強制帰還。衝撃吸収材で軽減。</p>
+<p>毎命令10℃放熱し、前進時は速度²÷600を切り上げて加熱。20℃が下限、100℃で過熱停止。液冷時は55℃放熱、発熱の除数は1100。過電流、過熱、転倒・衝突の順に判定。修理は部品1個。応急処置は無料で回路を復旧し、耐久を最低45まで戻します。</p></div>
+<div hidden id=guide><h2>居住者 04 ／ 生存記録</h2><p>地表を探査できるのは相棒のロボットだけだ。視覚チップの信号を読み、全81測点を記録しよう。</p>
+<p><b>01　出撃</b>　基地は原点、初期方位は北。測点から65cm以内を通ると測量、採取や浄化は範囲内で停止して実行。対象抽出チップを追加し、初期プログラムの採取ピンを書き換えて食料や水にも挑戦しよう。基地から1050cmを超えるには耐蝕シールが必要。</p>
+<p><b>02　補給</b>　初期装備で回収できるのは部品2個。初回はレーザー距離計か対象抽出チップがおすすめ。食料と水には培養槽と浄水器が必要です。現地で各モジュールの先頭ピンに1を書き込むと6個ずつ入手できます。資源は5分で再生。食料は15分、水は10分ごとに1消費。どちらかが尽きると次の出撃の電池が15減ります。予備電源で必ず帰還できます。</p>
 <p><b>03　改造</b>　モジュールを選び、基板の左上にしたいマスを押して設置。購入後は付け替え自由です。録画は記録カメラを付けた探索のみ。送信機も付けるとライブ映像に切り替わります。録画は直近の探索の行動を3Dで再現します。</p>
 <p><b>04　浄化</b>　汚染80未満で進入または浄化すると測量成功。浄化後は徐々に汚染が戻ります。外周では耐蝕シールで進入し、浄化器を作動させてください。確定した探索度は減りません。</p>
 <p><b>05　時間</b>　1命令は6秒、電池1。実時間では閉じている間も進行。ゲーム時間では探索中か「5分経過」を押した時だけ進み、1倍速で実際の0.6秒が6秒です。停止中と閉じている間は進みません。</p><hr><button id=reset>このモードを初期化</button></div>
 </section></div></main>
 <dialog id=win><h1>100%　<b>SURVEY COMPLETE</b></h1><p>最後の空白が地図から消えた。窓の外はまだ霞んでいる。けれど、相棒と歩いたすべての道が、ここに残っている。</p><p id=result></p><button id=continue>シェルターに戻る</button></dialog>
-<dialog id=choose><h1>CODE <b>FRONTIER</b></h1><img src="code-frontier.svg?v=ash" style="width:100%;border-radius:9px;margin-top:12px;max-height:21vh;object-fit:cover" alt=""><p>汚染された地表に、相棒のロボットを送り出そう。コードと回路を組み、全81区画を測量する。</p><button data-mode=game>ゲーム時間　／　シミュレーション<small>探索時だけ進行。停止・倍速・時間送りに対応。</small></button><button data-mode=real>リアルタイム　／　常時進行<small>1命令に実時間6秒。閉じている間も探索、消費、再汚染が進行します。</small></button><p class=sub>モードごとに別のデータを保存します。</p><p id=notice></p></dialog>
+<dialog id=choose><h1>CODE <b>FRONTIER</b></h1><img src="code-frontier.svg?v=ash" style="width:100%;border-radius:9px;margin-top:12px;max-height:21vh;object-fit:cover" alt=""><p>汚染された地表に、相棒のロボットを送り出そう。コードと回路を組み、全81測点を測量する。</p><button data-mode=game>ゲーム時間　／　シミュレーション<small>探索時だけ進行。停止・倍速・時間送りに対応。</small></button><button data-mode=real>リアルタイム　／　常時進行<small>1命令に実時間6秒。閉じている間も探索、消費、再汚染が進行します。</small></button><p class=sub>モードごとに別のデータを保存します。</p><p id=notice></p></dialog>
 <script src="pico-save.js"></script><script>
 
 'use strict';
@@ -124,21 +133,31 @@ function execute(op,ram,read,write){
 }
 
 const $=id=>document.getElementById(id),N=9,base=40,X=i=>i%9,Z=i=>Math.floor(i/9),ring=i=>Math.max(Math.abs(X(i)-4),Math.abs(Z(i)-4))
-const sample=`// 東へ3区画。毎回採取して帰還
+const sample=`// 視覚の3値で向きを合わせる
 #pc:0
-#count:1
-#route[3]:2
-route[0]=2
-route[1]=2
-route[2]=2
-set(1,1,route[count])
-set(1,2,1)
-count=add(count,1)
-pc=if(is(count,3),7,3)
-set(1,3,1)`
+#eye[3]:1
+eye[0]=get(2,1)
+eye[1]=get(2,2)
+eye[2]=get(2,3)
+pc=if(eye[2],6,4)
+set(1,1,60)
+pc=0
+set(1,1,eye[0])
+pc=if(set(1,3,1),10,8)
+set(1,2,100)
+pc=0
+set(1,4,1)`
+const layout=()=>({steer:[1,1],motor:[1,2],drive:[1,3],eye:[2,1],nav:[3,1]})
 const mods={
- drive:['駆動・回収',3,1,0,0,'移動 / 部品回収 / 帰還','#f6b557'],
- nav:['航法計',3,1,0,0,'X / Z / 電池','#88c9ed'],
+ steer:['旋回サーボ',1,1,0,0,'旋回角','#ffbb78'],
+ motor:['走行モーター',1,1,0,0,'前進','#f69c57'],
+ drive:['作業アーム',2,1,0,0,'部品回収 / 帰還','#f6d557'],
+ eye:['視覚処理チップ',3,1,0,0,'横角 / 仰角 / 検出','#93e4dc'],
+ nav:['航法計',1,1,0,0,'方位','#88c9ed'],
+ gyro:['姿勢制御',2,1,3,1,'転倒抑制（自動）','#c8a4ef'],
+ bumper:['衝撃吸収材',2,2,4,2,'衝突軽減（自動）','#c7dadb'],
+ cooler:['液冷ユニット',1,2,4,2,'放熱強化（自動）','#5cd5ff'],
+ fuse:['保護回路',1,1,3,1,'電流制限（自動）','#ff9fa8'],
  food:['培養槽',1,2,2,1,'食料採取 / 食料在庫','#a7df83'],
  water:['浄水器',2,1,2,1,'給水 / 水在庫','#77bfee'],
  cam:['記録カメラ',2,2,3,1,'探索後に録画再生（自動）','#88e5c0'],
@@ -148,11 +167,57 @@ const mods={
  cell:['増設電池',2,2,5,2,'電池 +48（自動）','#ed9569'],
  seal:['耐蝕シール',3,2,8,4,'外縁部の走行許可（自動）','#ac9efa']
 }
-const fresh=()=>({time:0,wall:Date.now(),food:18,water:18,parts:0,lv:1,size:4,owned:{drive:1,nav:1},board:{drive:[1,1],nav:[2,1]},seen:[base],clean:{},taken:{},code:sample,log:['居住区に到着。東側の廃材を回収しよう。'],trip:null,film:null,runs:0})
+const groups={
+ '走行':'steer motor reverse omni track vector servo cruise',
+ '視覚':'eye wide zoom ir label filter panorama cam tx',
+ '測距・航法':'range lidar side nav pos beacon waypoint odo',
+ '保護':'gyro bumper cooler fuse brake limiter thermostat',
+ '採取・環境':'drive food water air radar seal arm sorter scrub weather',
+ '電源・制御':'cell reserve timer math trig'
+}
+const addOns=[
+ ['reverse','逆転ドライバ',1,1,1,1,'後退','正の速度で向きを保って後退。'],
+ ['omni','オムニホイール',2,2,4,2,'横移動','＋右、−左へ平行移動。絶対値が速度。'],
+ ['track','左右独立履帯',3,2,5,2,'左設定 / 右設定 / 駆動','左右に符号付き速度を保存し、駆動に1。差の半分だけ旋回し平均速度で走行。逆回転でその場旋回。'],
+ ['vector','全方向推進器',3,2,7,3,'方位指定 / 推力','絶対方位を設定後、推力に正の速度。機首はそのまま。'],
+ ['servo','方位サーボ',1,1,2,1,'絶対角','北0、東90。指定方位へ直接旋回。0も指定可。'],
+ ['cruise','巡航制御',2,1,4,2,'速度設定 / 巡航','設定速度で巡航。巡航に正の回数を書くと次の命令の前にその回数分直進。毎回電池と時間を消費。'],
+ ['wide','広角レンズ',2,1,2,1,'広角化（自動）','視野が左右55°から左右115°に拡大。'],
+ ['zoom','望遠光学系',1,2,3,1,'遠距離検出（自動）','視覚の検出範囲を740cmから1600cmに拡大。'],
+ ['ir','赤外線分析',2,1,3,2,'汚染 / 温度','視覚対象の汚染度と地表温度℃。検出なしは−1。視覚チップが必要。'],
+ ['label','物体識別器',2,1,2,1,'資源種 / 測点ID','視覚の対象を識別。0空、1部品、2食料、3水。未検出のIDは−1。'],
+ ['filter','対象抽出チップ',1,1,2,1,'対象設定','視覚の検索条件を変更。0全測点、1部品、2食料、3水、4未測量。'],
+ ['panorama','全周ミラー',2,2,5,3,'全周視野（自動）','視覚チップを360°化。背後は±180°。'],
+ ['range','レーザー距離計',1,2,2,1,'対象距離 / 正面壁','視覚対象までの水平距離と正面の壁までの距離をcmで返す。視覚未検出時は対象距離−1。'],
+ ['lidar','走査LiDAR',2,2,4,2,'走査角 / 壁距離 / 最短角 / 最短距離','相対角を指定して壁距離を取得。最短角と距離は全周を5°刻みで測定。単位cm。'],
+ ['side','側方ソナー',3,1,3,1,'左壁 / 右壁 / 後壁','機体の左・右・後方にある壁までの距離cm。'],
+ ['pos','GPS受信機',2,1,3,1,'X / Z','原点から東が＋X、南が＋Z。単位cm。'],
+ ['beacon','帰還ビーコン',2,1,2,1,'基地方位 / 基地距離','基地への相対角と距離cm。'],
+ ['waypoint','ウェイポイント',2,2,4,2,'目標X / 目標Z / 偏角 / 残距離','GPSと併用。目標座標を書き込み、相対角と残距離cmを取得。GPSなしは残距離−1。'],
+ ['odo','走行積算計',1,1,1,1,'総走行距離','今回の実走行距離cmを積算。'],
+ ['brake','自動ブレーキ',2,1,5,2,'衝突予防（自動）','進行方向の壁の10cm手前まで速度を下げる。過電流には保護回路が必要。'],
+ ['limiter','速度制限器',1,1,2,1,'上限速度','上限を1〜240で設定。初期100。過電流判定より前に制限。'],
+ ['thermostat','温度リレー',1,1,2,1,'熱遮断（自動）','過熱が予想される駆動指令を拒否し、損傷を防ぐ。'],
+ ['arm','伸縮アーム',3,1,3,2,'遠隔採取（自動）','視覚で捉えた資源を150cm以内から採取。測量範囲は変わりません。'],
+ ['sorter','選別機',2,2,4,2,'部品倍増（自動）','部品回収量を2個から4個に増やす。'],
+ ['scrub','拡散ノズル',2,2,6,3,'広域浄化（自動）','浄化器の作動時に半径330cm以内も浄化。測量には接近が必要。'],
+ ['weather','大気センサー',2,1,2,1,'周辺汚染 / 復元秒','現在地の汚染度と浄化効果の残り秒数を返す。'],
+ ['reserve','予備電源',2,1,3,2,'補給不足対策（自動）','食料または水が不足しても電池容量を維持。'],
+ ['timer','タイマーIC',2,1,1,1,'命令数 / 経過秒','今回の実行カウントと出撃後の経過秒を返す。'],
+ ['math','演算ユニット',2,2,2,1,'入力A / 入力B / 積 / 商','AとBを設定。積と整数商を読み出す。0除算は0。'],
+ ['trig','三角関数IC',3,1,2,1,'角度 / sin / cos','度数を指定。sin・cosを1000倍した整数を出力。']
+]
+const info={eye:'横角・仰角・検出。初期は資源のある測点を探索。',nav:'北0°、時計回りに増加。',motor:'速度cm/sを指定。読み取りは温度℃。',steer:'相対角を書き込み。読み取りは前回の速度。',drive:'各ピンに1で動作。読み取りは耐久と残電池。',gyro:'速度160超でも転倒しません。',bumper:'衝突ダメージの除数が220から1900へ。',cooler:'放熱を10から55℃に向上。',fuse:'過大入力を240で制限。',food:'1で採取。2番目のピンは在庫。',water:'1で給水。2番目のピンは在庫。',air:'1で現在の測点を浄化。2番目のピンは汚染度。',radar:'足元の資源種と測量フラグ。'}
+function category(k){return Object.keys(groups).find(g=>groups[g].split(' ').includes(k))}
+for(let [k,name,w,h,cost,lv,pins,desc] of addOns){
+ mods[k]=[name,w,h,cost,lv,pins,['#ffb670','#89edd2','#8dcdff','#d6b4f8','#b6df8e','#efca8b'][Object.keys(groups).indexOf(category(k))]]
+ info[k]=desc
+}
+const fresh=()=>({time:0,wall:Date.now(),food:18,water:18,parts:0,lv:1,size:4,motion:2,hp:100,burn:false,owned:Object.fromEntries(Object.keys(layout()).map(k=>[k,1])),board:layout(),seen:[base],clean:{},taken:{},code:sample,log:['居住区に到着。視覚チップで前方の廃材を回収しよう。'],trip:null,film:null,runs:0})
 let s,mode,ops,playing=0,selected='cam',page='code',frame=-1,dirty=false,db,rev,busy=false,localKey,paused=false,inspect=0
-const has=k=>!!s.board[k],cap=()=> (has('cell')?88:40)-(s.food&&s.water?0:15)
-const gas=i=>i===base?0:Math.min(100,Math.max(0,ring(i)*22+6-Math.max(0,(s.clean[i]||0)-s.time)/9|0))
-function resource(i){if(i===base||s.taken[i]>s.time)return 0;return [41,42,43].includes(i)?1:i===31?2:i===49?3:1+((i*17+X(i)*3+Z(i)*7)%5)%3}
+const has=k=>!!s.board[k],cap=()=> (has('cell')?112:64)-(has('reserve')||s.food&&s.water?0:15)
+const gas=i=>i<0?Math.min(100,Math.floor(Math.hypot(s.trip.x,s.trip.z)/13)):i===base?0:Math.min(100,Math.max(0,ring(i)*22+6-Math.max(0,(s.clean[i]||0)-s.time)/9|0))
+function resource(i){if(i<0||i===base||s.taken[i]>s.time)return 0;return [41,42,43].includes(i)?1:i===31?2:i===49?3:1+((i*17+X(i)*3+Z(i)*7)%5)%3}
 const names=['空','部品','食料','水']
 function advance(dt){
  let t=s.time
@@ -166,36 +231,157 @@ function pin(r,c){
  }
  return ['',-1]
 }
+const rad=Math.PI/180,wrap=a=>((a+180)%360+360)%360-180
+const polar=(a,d)=>({x:Math.sin(a*rad)*d,z:-Math.cos(a*rad)*d})
+const sites=Array.from({length:81},(_,i)=>{
+ if(i===base)return {x:0,z:0,h:0}
+ const r=ring(i),ids=Array.from({length:81},(_,j)=>j).filter(j=>ring(j)===r).sort((a,b)=>Math.atan2(Z(a)-4,X(a)-4)-Math.atan2(Z(b)-4,X(b)-4))
+ let a=10+360*(ids.indexOf(i)-ids.indexOf(40+r))/ids.length+(r===1?0:Math.sin(i*89)*3+r*4)
+ return {...polar(a,r*300+(i===41?0:Math.sin(i*43)*38)),h:i===41?0:Math.round(Math.sin(i*31)*62)}
+})
+const walls=[[-405,-225,86],[440,230,75],[75,755,84],[-705,255,72],[670,-656,78],[-54,-1111,66]].map(([x,z,r])=>({x,z,r}))
+const delta=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
+function wallDist(t,a=t.dir){
+ let {x,z}=polar(a,1),lim=1370
+ let d=Math.min(x? (Math.sign(x)*lim-t.x)/x:Infinity,z?(Math.sign(z)*lim-t.z)/z:Infinity)
+ for(let w of walls){
+ let dx=w.x-t.x,dz=w.z-t.z,l=dx*x+dz*z,k=w.r*w.r-(dx*dx+dz*dz-l*l)
+ if(k>=0&&l>0)d=Math.min(d,l-Math.sqrt(k))
+ }
+ return Math.max(0,d)
+}
+function sight(t){
+ let best=[0,0,0,-1,0,-1],score=Infinity
+ for(let i=0;i<81;i++){
+ if(i===base)continue
+ let point=sites[i],d=delta(t,point),type=resource(i)
+ if(d>(has('zoom')?1600:740)||t.filter===-1&&!type||t.filter===4&&(s.seen.includes(i)||t.scan.includes(i))||t.filter>0&&t.filter<4&&type!==t.filter)continue
+ let bearing=Math.atan2(point.x-t.x,t.z-point.z)/rad,ang=wrap(bearing-t.dir)
+ if(d>65&&(Math.abs(ang)>(has('panorama')?180:has('wide')?115:55)||wallDist(t,bearing)<d))continue
+ let rank=d+Math.abs(ang)*2
+ if(rank<score){best=[d<=65?0:Math.round(ang),Math.round(Math.atan2(point.h,Math.max(1,d))/rad),1,Math.round(d),type,i];score=rank}
+ }
+ return best
+}
+function nearby(t){
+ let id=-1
+ for(let i=0;i<81;i++)if(delta(t,sites[i])<=65){id=i;break}
+ t.i=id
+ if(id!==-1)survey(t)
+}
 function read(r,c){
  let [k,p]=pin(r,c),t=s.trip
- if(k==='nav')return [X(t.i),Z(t.i),t.e][p]
+ if(k==='eye'){let data=sight(t);if(!t.first)t.first=data.slice(0,3);return data[p]}
+ if(k==='nav')return t.dir
+ const io=t.io,port=io[k]||[0,0]
+ if(['range','label','ir'].includes(k)){
+ const data=has('eye')?sight(t):[0,0,0,-1,0,-1],id=data[5]
+ if(k==='range')return p?Math.floor(wallDist(t)):data[3]
+ if(k==='label')return data[4+p]
+ return id<0?-1:p?Math.round(12+gas(id)*.42):gas(id)
+ }
+ if(k==='side')return Math.floor(wallDist(t,t.dir+[-90,90,180][p]))
+ if(k==='lidar'){
+ if(p<2)return p?Math.floor(wallDist(t,t.dir+port[0])):port[0]
+ let best=Infinity,a=0
+ for(let j=-180;j<180;j+=5){let d=wallDist(t,t.dir+j);if(d<best){a=j;best=d}}
+ return p===2?a:Math.floor(best)
+ }
+ if(k==='waypoint'||k==='beacon'){
+ if(k==='waypoint'&&p<2)return port[p]
+ if(k==='waypoint'&&!has('pos'))return p===3?-1:0
+ let x=port[0]-t.x,z=port[1]-t.z
+ return p%2?Math.round(Math.hypot(x,z)):Math.hypot(x,z)<.5?0:Math.round(wrap(Math.atan2(x,-z)/rad-t.dir))
+ }
+ if(k==='odo')return Math.round(t.odo)
+ if(k==='timer')return p?t.n*6:t.n
+ if(k==='weather')return p?Math.max(0,Math.ceil((s.clean[t.i]||0)-s.time)):gas(t.i)
+ if(k==='math')return p<2?port[p]:p===2?Math.imul(...port):port[1]?Math.trunc(port[0]/port[1]):0
+ if(k==='trig')return p?Math.round(1000*(p===1?Math.sin:Math.cos)(port[0]*rad)):port[0]
+ if(k==='limiter')return port[0]||100
+ if(k==='filter')return t.filter
+ if(io[k])return port[p]||0
+ if(k==='pos')return Math.round(p?t.z:t.x)
+ if(k==='motor')return t.heat
+ if(k==='steer')return t.lastSpeed
+ if(k==='drive')return p?t.e:s.hp
  if(k==='air'&&p===1)return gas(t.i)
  if((k==='food'||k==='water')&&p===1)return s[k]
  if(k==='radar')return p?+(s.seen.includes(t.i)||t.scan.includes(t.i)):resource(t.i)
  return k?1:0
 }
-function trace(t,a){t.events.push([t.i,a,gas(t.i),resource(t.i),t.e,t.n]);if(t.events.length>160)t.events.shift()}
-function survey(t){if(gas(t.i)<80&&!t.scan.includes(t.i)&&!s.seen.includes(t.i))t.scan.push(t.i)}
+function trace(t,a){t.anim=performance.now();t.events.push([t.i,a,gas(t.i),resource(t.i),Math.round(t.x),Math.round(t.z),t.dir,t.heat,t.speed,s.hp])}
+function survey(t){if(t.i>=0&&gas(t.i)<80&&!t.scan.includes(t.i)&&!s.seen.includes(t.i))t.scan.push(t.i)}
+function crash(t,a,what,damage){
+ damage=Math.min(s.hp,damage);s.hp-=damage;t.end=what+'（損傷 '+damage+'）'
+ if(a===12)s.burn=true
+ trace(t,a);return 0
+}
+function move(t,v,angle=t.dir){
+ if(has('limiter'))v=Math.min(v,t.io.limiter?.[0]||100)
+ if(v<1)return 0
+ if(v>240&&!has('fuse'))return crash(t,12,'過電流・回路焼損',50)
+ let gap=wallDist(t,angle),speed=Math.min(v,240)
+ if(has('brake'))speed=Math.min(speed,Math.max(0,Math.floor(gap-10)))
+ if(!speed)return 0
+ if(has('thermostat')&&t.heat+Math.ceil(speed*speed/(has('cooler')?1100:600))>=100)return 0
+ t.speed=speed
+ t.heat+=Math.ceil(speed*speed/(has('cooler')?1100:600))
+ if(t.heat>=100)return crash(t,11,'モーター過熱停止',20)
+ let d=Math.min(speed,Math.max(0,gap-1))
+ let tip=speed>160&&!has('gyro')&&gap>60
+ if(tip)d=Math.min(d,60)
+ let dir=polar(angle,1),start={x:t.x,z:t.z}
+ for(let step=1;step<=Math.ceil(d/5);step++){
+ let dist=Math.min(step*5,d),x=start.x+dir.x*dist,z=start.z+dir.z*dist
+ if(!has('seal')&&Math.hypot(x,z)>1050){t.block++;t.speed=0;trace(t,13);return 0}
+ t.odo+=Math.hypot(t.x-x,t.z-z);t.x=x;t.z=z;nearby(t)
+ }
+ if(tip)return crash(t,9,'高速転倒',32)
+ if(speed>=gap){
+ t.block++
+ let hit=Math.min(s.hp,Math.ceil(speed*speed/(has('bumper')?1900:220)))
+ if(hit>=20)return crash(t,10,'壁面に衝突',hit)
+ s.hp=Math.max(0,s.hp-hit);if(!s.hp)t.end='車体大破'
+ trace(t,10);return 0
+ }
+ trace(t,2);return 1
+}
 function write(r,c,v){
  const [k,p]=pin(r,c),t=s.trip
- if(!v||t.end||t.acted===t.n)return 0
- if(k==='drive'&&p===2){t.end='帰還命令';return 1}
+ if(t.end||t.acted===t.n)return 0
+ if(k==='filter'&&v>=0&&v<=4){t.filter=v;t.acted=t.n;return 1}
+ if((['math','track','waypoint'].includes(k)&&p<2)||(['vector','cruise','lidar','trig','limiter'].includes(k)&&p===0)){
+ let io=t.io[k]??=[0,0];io[p]=k==='limiter'?Math.max(1,Math.min(240,v)):v;t.acted=t.n;return 1
+ }
+ if(k==='servo'){t.dir=(v%360+360)%360;t.acted=t.n;trace(t,1);return 1}
+ if(['reverse','omni','track','vector','cruise'].includes(k)&&v){
+ t.acted=t.n
+ let [a,b]=t.io[k]||[0,0]
+ if(k==='reverse')return move(t,v,t.dir+180)
+ if(k==='omni')return move(t,Math.abs(v),t.dir+Math.sign(v)*90)
+ if(k==='vector')return move(t,v,a)
+ if(k==='cruise'){t.cruise=Math.max(0,Math.min(v,t.e+1)-1);return move(t,a)}
+ t.dir=(t.dir+Math.round((a-b)/2)%360+360)%360
+ let speed=Math.round((a+b)/2)
+ if(!speed){trace(t,1);return 1}
+ return move(t,Math.abs(speed),t.dir+(speed<0?180:0))
+ }
+ if(!v)return 0
+ if(k==='drive'&&p===1){t.end='帰還命令';return 1}
  let a=0
- if(k==='drive'&&p===0){
- if(v<1||v>4)return 0
- let x=X(t.i)+[0,0,1,0,-1][v],z=Z(t.i)+[0,-1,0,1,0][v]
- if(x<0||x>8||z<0||z>8){t.block++;return 0}
- let i=z*9+x
- if(ring(i)===4&&!has('seal')){t.block++;return 0}
- t.i=i;a=v;survey(t)
- }else if(k==='drive'&&p===1||(k==='food'||k==='water')&&p===0){
- let type=resource(t.i)
+ if(k==='steer'){t.dir=((t.dir+v)%360+360)%360;a=1}
+ else if(k==='motor'){t.acted=t.n;return move(t,v)}
+ else if(k==='drive'&&p===0||(k==='food'||k==='water')&&p===0){
+ let target=t.i
+ if(has('arm')&&has('eye')){let d=sight(t);if(d[2]&&d[3]<=150)target=d[5]}
+ let type=resource(target)
  if(!type)return 0
  if(k==='drive'&&type!==1){t.missed=type;return 0}
  if(k==='food'&&type!==2||k==='water'&&type!==3)return 0
- t.bag[type]+=type===1?2:6;s.taken[t.i]=s.time+300;a=4+type
- }else if(k==='air'&&p===0&&t.i!==base){
- s.clean[t.i]=s.time+900;survey(t);a=8
+ t.bag[type]+=type===1?(has('sorter')?4:2):6;s.taken[target]=s.time+300;a=4+type
+ }else if(k==='air'&&p===0&&t.i>=0&&t.i!==base){
+ s.clean[t.i]=s.time+900;if(has('scrub'))sites.forEach((pt,j)=>{if(j!==base&&delta(t,pt)<=330)s.clean[j]=s.time+900});survey(t);a=8
  }else return 0
  t.acted=t.n;trace(t,a);return 1
 }
@@ -203,22 +389,22 @@ function finish(reason){
  let t=s.trip
  s.runs++;s.parts+=t.bag[1];s.food+=t.bag[2];s.water+=t.bag[3];s.seen.push(...t.scan)
  s.film=has('cam')?t.events:null;frame=-1;playing=0
- s.log.unshift('出撃 '+s.runs+' ｜ '+reason+' ・ '+t.n+' 命令 / 終点 ('+X(t.i)+','+Z(t.i)+') ・ 新規 '+t.scan.length+' ・ 部品 +'+t.bag[1]+' 食料 +'+t.bag[2]+' 水 +'+t.bag[3]+' ・ 進入不可 '+t.block+(t.missed?' ・ '+(t.missed===2?'培養槽':'浄水器')+'の出力ピンを使用してください':'')+' ・ RAM[0..5] '+t.ram.slice(0,6).join(' '))
+ s.log.unshift('出撃 '+s.runs+' ｜ '+reason+' ・ '+t.n+' 命令 / 終点 ('+Math.round(t.x)+','+Math.round(t.z)+')cm 方位 '+t.dir+'° 温度 '+t.heat+'℃ 車体 '+s.hp+'%'+' ・ 新規 '+t.scan.length+' ・ 部品 +'+t.bag[1]+' 食料 +'+t.bag[2]+' 水 +'+t.bag[3]+' ・ 接触・進入不可 '+t.block+(t.missed?' ・ '+(t.missed===2?'培養槽':'浄水器')+'の出力ピンを使用してください':'')+(t.first?' ・ 初回視覚 ['+t.first.join(',')+']':'')+' ・ RAM[0..5] '+t.ram.slice(0,6).join(' '))
  s.log.length=Math.min(s.log.length,5)
  if(s.seen.length===81&&t.scan.length&&!$('win').open&&!opening){
- $('result').textContent='全81区画 ／ 出撃 '+s.runs+' 回 ／ 経過 '+Math.floor(s.time/60)+' 分'
+ $('result').textContent='全81測点 ／ 出撃 '+s.runs+' 回 ／ 経過 '+Math.floor(s.time/60)+' 分'
  $('win').showModal()
  }
  s.trip=null;dirty=true;paused=false;note(s.log[0])
 }
 function tick(){
- let t=s.trip;if(!t)return;t.anim=performance.now()
+ let t=s.trip;if(!t)return
  let op=ops[t.ram[0]]
- if(!op)return finish('PC範囲外')
- t.n++;t.e--
- try{execute(op,t.ram,read,write)}catch(e){return finish(op.line+'行目 '+e.message)}
- if(t.end||t.e<1||t.ram[0]===ops.length)finish(t.end||(!t.e?'予備電源で帰還':'命令終了'))
- else if(!ops[t.ram[0]])finish('PC範囲外')
+ if(!op&&!t.cruise)return finish('PC範囲外')
+ t.n++;t.e--;t.heat=Math.max(20,t.heat-(has('cooler')?55:10));t.lastSpeed=t.speed;t.speed=0
+ try{if(t.cruise){t.cruise--;move(t,t.io.cruise[0])}else execute(op,t.ram,read,write)}catch(e){return finish(op.line+'行目 '+e.message)}
+ if(t.end||t.e<1||!t.cruise&&t.ram[0]===ops.length)finish(t.end||(!t.e?'予備電源で帰還':'命令終了'))
+ else if(!t.cruise&&!ops[t.ram[0]])finish('PC範囲外')
 }
 function sync(now=Date.now()){
  if(!s||mode!=='real'||now<=s.wall)return
@@ -231,9 +417,10 @@ function sync(now=Date.now()){
 }
 function launch(){
  if(s.trip)return
+ if(s.burn||s.hp<=0)return note('修理が必要です')
  try{ops=compile(s.code)}catch(e){return note(e.message)}
  sync();frame=-1;playing=0;paused=false
- s.film=null;let t=s.trip={ram:Array(256).fill(0),i:base,e:cap(),scan:[],bag:[0,0,0,0],n:0,events:[],block:0,wait:0}
+ s.film=null;let t=s.trip={ram:Array(256).fill(0),i:base,x:0,z:0,dir:0,speed:0,heat:20,filter:-1,io:{},odo:0,cruise:0,e:cap(),scan:[],bag:[0,0,0,0],n:0,events:[],block:0,wait:0}
  trace(t,0);note('出撃しました');update();persist()
 }
 
@@ -249,7 +436,7 @@ function render(now){
  if(playing&&now>playing){if(frame>=s.film.length-1)playing=0;else{frame++;playing=now+700}}
  let live=s.trip&&has('tx')&&has('cam'),events=live?s.trip.events:s.film
  let j=live?events.length-1:frame,ev=events?.[j],field=!!ev
- if(field!==!!canvas.field){canvas.field=field;yaw=field?.46:-.43}
+ if(field!==!!canvas.field){canvas.field=field;yaw=field?.08:-.43}
  const c=ctx,sec=now/1000
  let day=c.createLinearGradient(0,0,0,355)
  day.addColorStop(0,field?'#343956':'#18283d');day.addColorStop(.64,field?'#de8070':'#987574');day.addColorStop(1,'#ffce85')
@@ -261,8 +448,11 @@ function render(now){
  for(let n=0;n<3;n++)for(let x=0;x<W;x+=4){
  let l=x+yaw*240+480*n,y=168+n*38+Math.sin(l/60)*23+Math.cos(l/103)*30+Math.sin(l/14)*6
  rect(x,y,4,H,['#855568','#493951','#272b40'][n])}
+ let spin=0,roverAngle=0,roll=0
  let f=[],cs=Math.cos(yaw),sn=Math.sin(yaw),tilt=field?.39:.32,ct=Math.cos(tilt),st=Math.sin(tilt),dist=field?7:9
  function proj([x,y,z]){
+ if(spin){let ca=Math.cos(spin),sa=Math.sin(spin);[x,z]=[x*ca+z*sa,z*ca-x*sa]}
+ if(roll){let ca=Math.cos(roll),sa=Math.sin(roll);[x,y]=[x*ca-(y-.74)*sa,.76+x*sa+(y-.74)*ca]}
  let u=x*cs-z*sn,v=z*cs+x*sn,h=y-(field?.74:1.05),d=dist-v*ct-h*st
  return [480+665*u/d,270-665*(h*ct-v*st)/d,d]
  }
@@ -296,6 +486,10 @@ function render(now){
  if(has('water'))box(x+.53,.56,z,.19,.3,.51,'#65b9ff')
  if(has('food'))box(x-.53,.56,z,.19,.3,.51,'#b1d968')
  box(x-.35,1.44,z,.035,.45,.035,white);box(x-.35,1.88,z,.085,.085,.085,sec%1<.5?gold:mint)
+ if(has('pos')){box(x+.39,1.46,z,.045,.26,.045,steel);box(x+.39,1.72,z,.21,.06,.21,mint)}
+ if(has('track'))for(let a of [-1,1])box(x+a*.56,.035,z,.35,.39,1.65,dark)
+ if(has('bumper'))box(x,.22,z+.83,1.43,.19,.22,steel)
+ if(has('range'))box(x,1.38,z+.36,.18,.06,.06,'#ff5745')
  if(has('cam'))box(x+.25,1.46,z,.3,.21,.3,dark)
  if(has('air'))box(x,.62,z-.55,.8,.28,.24,mint)
  }
@@ -331,27 +525,41 @@ function render(now){
  if(!s.trip)rover(1.45,.5)
  }else{
  let [id,action,smog,type]=ev,prev=events[Math.max(0,j-1)]
- let q=live?Math.min(1,(mode==='real'?s.trip.wait/1.2:(now-(s.trip.anim||0))/350)):playing?Math.max(0,1-(playing-now)/650):1
+ let q=live?Math.min(1,(mode==='real'?(now-(s.trip.anim||0))/1200:(now-(s.trip.anim||0))/350)):playing?Math.max(0,1-(playing-now)/650):1
  q=Math.min(1,Math.max(0,q));q=q*q*(3-2*q)
- let px=X(prev[0])+(X(id)-X(prev[0]))*q,pz=Z(prev[0])+(Z(id)-Z(prev[0]))*q
- for(let a=0;a<81;a++){
- let x=(X(a)-px)*3,z=(Z(a)-pz)*3
- if(x*sn+z*cs>5)continue
- for(let u of [-.75,.75])for(let v of [-.75,.75])face([[x+u-.74,0,z+v-.74],[x+u+.74,0,z+v-.74],[x+u+.74,0,z+v+.74],[x+u-.74,0,z+v+.74]],a===id&&smog<20?'#447b70':['#704954','#684654','#815658'][a%3],.27)
- if(a===base){box(x,0,z-1,2,1.2,.82,steel);box(x,1.2,z-1,2.2,.13,.9,mint)}
- else{
- let h=.35+(a*37%11)/5
- box(x-1.12,0,z-1.09,.46,h,.44,dark);box(x-1.12,h,z-1.09,.46,.09,.44,gold)
- if(a%3===0)box(x-.86,0,z-1,.4,h*.55,.38,steel)
- if(a%4===0)for(let b of [-1,1])box(x+b*.87,0,z+.95,.35,.12+(a%7)*.04,.49,'#443440')
- if(a%6===1){box(x-1.11,h,z-1.07,.12,.93,.12,steel);box(x-1.11,h+.98,z-1.07,1.06,.08,.24,steel)}
- if(a===id&&type){
- box(x+1,0,z+.47,.62,.56,.62,[dark,gold,'#94df72','#66caff'][type])
- box(x+1,.56,z+.47,.67,.07,.67,steel)
- box(x+1,.63,z+.47,.12,.025,.65,white)
+ let px=prev[4]+(ev[4]-prev[4])*q,pz=prev[5]+(ev[5]-prev[5])*q
+ let heading=(prev[6]+wrap(ev[6]-prev[6])*q)*rad
+ spin=heading
+ for(let i=-10;i<=10;i++)for(let k=-10;k<=10;k++){
+ let a=i*1.6-px/100,b=k*1.6-pz/100
+ if(Math.hypot(a,b)>11)continue
+ let shade=['#674552','#694853','#694654'][Math.abs(i*37+k*13)%3]
+ face([[a-.81,0,b-.81],[a+.81,0,b-.81],[a+.81,0,b+.81],[a-.81,0,b+.81]],shade,.52)
  }
+ for(let w of walls){
+ let x=(w.x-px)/100,z=(w.z-pz)/100
+ if(Math.hypot(x,z)>12)continue
+ let l=w.r/72
+ box(x,0,z,l,1.9,l,steel);box(x,1.9,z,l,.22,l,gold);box(x,2.12,z,l,1.1,l,dark)
+ }
+ for(let m=-13;m<=13;m++)for(let sign of [-14,14]){
+ for(let [x,z] of [[m-px/100,sign-pz/100],[sign-px/100,m-pz/100]]){
+ if(Math.hypot(x,z)<12){box(x,0,z,1,1.5,1,dark);box(x,1.5,z,1,.09,1,gold)}
  }}
- rover(0,0)
+ for(let a=0;a<81;a++){
+ let pt=sites[a],x=(pt.x-px)/100,z=(pt.z-pz)/100
+ if(Math.hypot(x,z)>11)continue
+ if(a===base){if(Math.hypot(x,z)>1.3){box(x,0,z,1.7,1.25,1,steel);box(x,1.25,z,1.8,.11,1.1,mint)}continue}
+ let height=.96+pt.h/100
+ let kind=a===id?type:resource(a)
+ box(x,0,z,.11,height,.11,dark)
+ box(x,height,z,.34,.24,.34,[steel,gold,'#9fdc74','#67caff'][kind])
+ if(a===id&&smog<20)box(x,.03,z,1.15,.04,1.15,mint)
+ }
+ spin=Math.PI
+ if(action===9)roll=q*1.57
+ rover(0,0);spin=0;roll=0
+ if(action===11||action===12)for(let k=0;k<7;k++)box(.15*Math.sin(k),1+(sec+k*.26)%1.9,0,.23,.28,.24,k%2?'#6b6c7c':'#b58c86')
  }
  f.sort((a,b)=>b[0]-a[0])
  for(let [d,points,col] of f){c.beginPath();for(let [x,y] of points)c.lineTo(x,y);c.closePath();c.fillStyle=col;c.fill();c.strokeStyle='#12192836';c.stroke()}
@@ -362,12 +570,36 @@ function render(now){
  if(field&&ev[1]===8)for(let n=0;n<32;n++){let ang=n/16*Math.PI;let [x,y]=proj([Math.sin(ang)*1.2,(sec+n*.07)%1.2,Math.cos(ang)*1.2]);rect(x,y,4,9,'#7efedc')}
  let grad=c.createLinearGradient(0,380,0,H);grad.addColorStop(0,'#07121900');grad.addColorStop(1,'#071219eb');rect(0,380,W,112,grad)
  c.fillStyle='#ecfbfc';c.font='bold 23px monospace'
- c.fillText(field?(live?'● LIVE':'▶ REC '+(j+1)+'/'+events.length)+'   X'+X(ev[0])+' Z'+Z(ev[0])+'   PM '+ev[2]+'   '+['出発','北進','東進','南進','西進','部品回収','食料回収','水回収','浄化'][ev[1]]:s.trip?'DOCK 01   /   探索中・映像未接続':'SHELTER  04    /    '+['','居住区','工房','通信棟','気密格納庫'][s.lv],26,461)
+ c.fillText(field?(live?'● LIVE':'▶ REC '+(j+1)+'/'+events.length)+'   '+ev[6]+'°  '+ev[8]+'cm/s  '+ev[7]+'℃  HP '+ev[9]+'  '+['出発','旋回','前進','','','部品回収','食料回収','水回収','浄化','転倒','衝突','過熱','回路焼損','耐蝕不足'][ev[1]]:s.trip?'DOCK 01   /   探索中・映像未接続':'SHELTER  04    /    '+['','居住区','工房','通信棟','気密格納庫'][s.lv],26,461)
 }
 
 let rotate=0
 const note=v=>$('msg').textContent=v,elem=(tag,v)=>{let el=document.createElement(tag);el.textContent=v;return el}
 const dims=(k,rot=s.board[k]?.[2])=>rot?[mods[k][2],mods[k][1]]:mods[k].slice(1,3)
+function addressOf(k,p=0){
+ for(let r=1;r<=s.size;r++)for(let c=1;c<=s.size;c++){
+ let [name,i]=pin(r,c);if(name===k&&i===p)return r+','+c
+ }
+}
+function guided(){
+ let addr=addressOf
+ return ['// レーザー測距・旋回・部品採取（現在の配線）','#pc:0','#d:1',
+ has('filter')?'set('+addr('filter')+',1)':'d=0',
+ 'd=get('+addr('range')+')',
+ 'pc=if(is(d,-1),3,5)',
+ 'set('+addr('steer')+',60)',
+ 'pc=1',
+ 'set('+addr('steer')+',get('+addr('eye')+'))',
+ 'pc=if(big(d,65),7,9)',
+ 'set('+addr('motor')+',if(big(d,100),100,d))',
+ 'pc=1',
+ 'set('+addr('drive')+',1)',
+ 'set('+addr('drive',1)+',1)'].join('\n')
+}
+$('sensorDemo').onclick=()=>{
+ if(!has('range')||!has('eye')){note('改造で視覚処理チップとレーザー距離計を設置してください');return}
+ if(!s.code||confirm('現在の配線で測距コードを生成し、編集内容を置き換えますか？')){$('src').value=guided();$('src').oninput();note('現在の配線で測距コードを生成しました')}
+}
 function wiring(){
  let result=[]
  for(let [k,[r,c,rot]] of Object.entries(s.board)){
@@ -378,7 +610,7 @@ function wiring(){
  })
  result.push(name+'　'+pins.join('　'))
  }
- return result.join('\n')+'\n移動 1北 2東 3南 4西。部品回収・食料採取・給水・帰還・浄化は1を書き込み。航法計・分析計・在庫・汚染度は読み取り。資源種は0空 1部品 2食料 3水。'
+ return result.join('\n')+'\n旋回は右＋、左−（度）。前進は1秒間の速度指令（cm/s）。視覚は横角・仰角・検出の3値。測距とGPSは別売。部品回収・食料採取・給水・帰還・浄化は1を書き込み。航法計・分析計・在庫・汚染度は読み取り。資源種は0空 1部品 2食料 3水。'
 }
 function buy(cost,fn){
  if(s.trip)return note('帰還後に改造できます')
@@ -394,15 +626,18 @@ function place(r,c){
  let other=pin(a,b)[0];if(other&&other!==k)return note('他のモジュールと重なります')}
  buy(s.owned[k]?0:cost,()=>{s.owned[k]=1;s.board[k]=[r,c,rotate];note(name+'を設置。コードのピン番号を確認してください')})
 }
+$('family').replaceChildren(...['すべて','装備中','保管中',...Object.keys(groups)].map(g=>elem('option',g)))
+$('family').onchange=()=>{let k=Object.keys(mods).find(matches);if(k){selected=k;rotate=s.board[k]?.[2]||0}board()}
+function matches(k){let g=$('family').value;return g==='すべて'||g===category(k)||g==='装備中'&&has(k)||g==='保管中'&&s.owned[k]&&!has(k)}
 function board(){
  let n=s.size,l=s.lv
  $('lab').textContent='シェルター Lv.'+l
- $('labtxt').textContent=['','次は工房。浄化器・電池・基板拡張を解禁。','次は通信棟。映像送信機と最大基板を解禁。','次は気密格納庫。耐蝕シールを解禁。','全設備が稼働中。'][l]
+ $('labtxt').textContent=['','次は工房。浄化器・電池・基板拡張を解禁。','次は通信棟。映像送信機と8×8基板を解禁。','次は気密格納庫。最大基板と耐蝕シールを解禁。','全設備が稼働中。'][l]
  $('upgrade').textContent=l===4?'最大レベル':'増築 ◆'+l*3
  $('upgrade').disabled=l===4||!!s.trip
  $('dimensions').textContent='アドボード　'+n+' × '+n
- $('expand').textContent=n===8?'最大サイズ':'拡張 ◆'+n+' / Lv.'+n/2
- $('expand').disabled=n===8||s.lv<n/2||!!s.trip
+ $('expand').textContent=n===10?'最大サイズ':'拡張 ◆'+n+' / Lv.'+Math.min(4,n/2)
+ $('expand').disabled=n===10||s.lv<Math.min(4,n/2)||!!s.trip
  let b=$('board');b.style.gridTemplateColumns='18px repeat('+n+',1fr)';b.replaceChildren()
  for(let r=0;r<=n;r++)for(let c=0;c<=n;c++){
  if(!r||!c){b.append(elem('i',r||c||''));continue}
@@ -410,15 +645,17 @@ function board(){
  if(k){el.style.background=mods[k][6];el.style.color='#101e26';if(k===selected)el.style.outline='2px solid white'}
  el.title=r+','+c+' '+(mods[k]?.[0]||'空き');el.onclick=()=>place(r,c);el.disabled=!!s.trip;b.append(el)
  }
+ $('inventory').textContent='装備 '+Object.keys(s.board).length+' / 全'+Object.keys(mods).length+'種'
  $('shop').replaceChildren()
  for(let [k,[name,w,h,cost,lv,info,col]] of Object.entries(mods)){
+ if(!matches(k))continue
  let el=elem('button',name+' '+w+'×'+h)
  el.append(elem('small',has(k)?'設置済み':s.owned[k]?'保管中':'◆'+cost+'　基地 Lv.'+lv))
  el.style.borderColor=col;if(k===selected)el.className='on'
- el.onclick=()=>{selected=k;rotate=s.board[k]?.[2]||0;board()};$('shop').append(el)
+ el.onclick=()=>{selected=k;rotate=s.board[k]?.[2]||0;board();$('dimensions').scrollIntoView({block:'center'})};$('shop').append(el)
  }
- $('placement').textContent=mods[selected][0]+' '+dims(selected,rotate).join('×')+' ／ '+mods[selected][5]+'。設置先の左上を押してください。'
- $('remove').disabled=!has(selected)||!!s.trip||selected==='drive'
+ $('placement').textContent=mods[selected][0]+' '+dims(selected,rotate).join('×')+' ／ '+mods[selected][5]+'。'+(info[selected]||'')+' 設置先の左上を押してください。'
+ $('remove').disabled=!has(selected)||!!s.trip||['drive','motor','steer'].includes(selected)
  $('wiring').style.whiteSpace='pre-line';$('wiring').textContent=wiring()
 }
 $('turn').onclick=()=>{rotate=1-rotate;board()}
@@ -427,27 +664,36 @@ $('upgrade').onclick=()=>buy(s.lv*3,()=>{s.lv++;note('シェルター増築完�
 $('expand').onclick=()=>buy(s.size,()=>{s.size+=2;note('基板を拡張しました')})
 function atlas(){
  let b=$('map');b.replaceChildren()
+ for(let w of walls){
+ let dot=elem('i','');dot.style.cssText='position:absolute;border-radius:50%;background:#97544b;transform:translate(-50%,-50%);left:'+(50+w.x/28)+'%;top:'+(50+w.z/28)+'%;width:'+w.r/14+'%;aspect-ratio:1';b.append(dot)
+ }
+ function mark(x,z,str,col,size=6){
+ let el=elem('span',str);el.style.cssText='position:absolute;transform:translate(-50%,-50%);left:'+(50+x/28)+'%;top:'+(50+z/28)+'%;color:'+col+';font-size:'+size+'px;pointer-events:none';b.append(el)
+ }
+ let trail=(s.trip&&has('cam')&&has('tx'))?s.trip.events:!s.trip?s.film:null
+ if(trail)for(let ev of trail)mark(ev[4],ev[5],'●','#ffc079',7)
  for(let i=0;i<81;i++){
  let known=s.seen.includes(i),btn=elem('button',i===base?'⌂':known?['–','◆','✚','●'][resource(i)]:'·')
- btn.title='X'+X(i)+' Z'+Z(i);btn.style.background=known?(s.clean[i]>s.time?'#276356':'#364a5a'):'#101821'
+ let point=sites[i]
+ btn.style.cssText='position:absolute;transform:translate(-50%,-50%);left:'+(50+point.x/28)+'%;top:'+(50+point.z/28)+'%;width:7%;border-radius:50%;background:'+(known?(s.clean[i]>s.time?'#276356':'#364a5a'):'#101821')
  if(known)btn.style.color=['#cedfe8','#ffc477','#9fea92','#71cbff'][resource(i)]
  if(i===inspect)btn.style.borderColor='#ffbd6c'
- btn.onclick=()=>{inspect=i;atlas()};b.append(btn)
+ btn.title='測点 '+i;btn.onclick=()=>{inspect=i;atlas()};b.append(btn)
  }
  let i=inspect
- $('place').textContent='X '+X(i)+'　Z '+Z(i)
+ $('place').textContent=i===base?'原点 (0,0)':'測点 '+i+'　'+Math.round((Math.atan2(sites[i].x,-sites[i].z)/rad+360)%360)+'°'
  $('detail').textContent=!s.seen.includes(i)?'未測量 ／ 汚染予測 '+gas(i):i===base?'シェルター':names[resource(i)]+' ／ 汚染 '+gas(i)+(resource(i)?'':' ／ 再生まで '+Math.ceil(s.taken[i]-s.time)+'秒')
  $('count').textContent=s.seen.length+' / 81'
- $('hint').textContent=s.seen.length===81?'全域測量完了。あなたと相棒がこの星の地図を完成させた。':!s.runs?'最初の任務　初期コードで東の部品を回収':!has('air')?'工房を増築し、浄化器を設置しよう。':!has('seal')?'外周に備え、気密格納庫と耐蝕シールを用意しよう。':'外周は移動後に浄化器へ1を書き込んで測量。'
+ $('hint').textContent=s.seen.length===81?'全域測量完了。あなたと相棒がこの星の地図を完成させた。':!s.runs?'最初の任務　初期コードで正面の部品を回収':!has('air')?'工房を増築し、浄化器を設置しよう。':!has('seal')?'外周に備え、気密格納庫と耐蝕シールを用意しよう。':'外周は測点の65cm以内で浄化器へ1を書き込んで測量。'
 }
 const pad=n=>String(n).padStart(2,'0')
 function hud(){
  const t=s.trip,v=Math.floor(s.time),real=mode==='real'
  $('clock').textContent=(real?'REAL':'SIM')+'　'+pad(Math.floor(v/3600))+':'+pad(Math.floor(v/60)%60)+':'+pad(v%60)
  $('badge').textContent=t?(paused?'停止中':'探索中'):'待機中'
- $('mission').textContent=s.seen.length===81?'MISSION COMPLETE　全域測量達成':t?'実行 '+t.n+' 命令 ／ 最長あと '+Math.ceil(t.e*6-t.wait)+' 秒':'目標　全81区画を測量する'
+ $('mission').textContent=s.seen.length===81?'MISSION COMPLETE　全域測量達成':t?'実行 '+t.n+' 命令 ／ 最長あと '+Math.ceil(t.e*6-t.wait)+' 秒':'目標　全81測点を測量する'
  $('progress').value=s.seen.length
- $('power').textContent=(!s.food||!s.water?'補給不足：次の出撃 −15　':'')+'次の食料消費 '+(900-v%900)+'秒 ／ 水 '+(600-v%600)+'秒'
+ $('power').textContent=(!has('reserve')&&(!s.food||!s.water)?'補給不足：次の出撃 −15　':'')+'次の食料消費 '+(900-v%900)+'秒 ／ 水 '+(600-v%600)+'秒'
  $('status').innerHTML=[['探索度',Math.floor(s.seen.length*1000/81)/10+'%'],['部品',s.parts],['食料',s.food],['水',s.water],['電池',t?t.e:cap()]].map(([a,b])=>'<div><small>'+a+'</small><strong>'+b+'</strong></div>').join('')
  $('seek').value=Math.max(0,frame);$('replay').textContent=playing?'停止':'録画再生'
 }
@@ -457,10 +703,13 @@ function update(){
  let t=!!s.trip,real=mode==='real'
  hud();atlas()
  $('log').replaceChildren(...s.log.map(v=>elem('p',v)))
- $('launch').disabled=t;$('recall').disabled=!t
+ $('launch').disabled=t||s.burn||s.hp<=0;
+ $('repair').disabled=t||s.hp>=45&&!s.burn
+ $('health').textContent='車体 '+s.hp+'%　'+(s.burn?'回路焼損':s.hp?'回路正常':'大破')
+ $('fix').disabled=t||s.parts<1||s.hp===100&&!s.burn;$('recall').disabled=!t
  for(let id of ['pause','speed','wait'])$(id).hidden=real
  $('pause').disabled=!t;$('pause').textContent=paused?'再開':'一時停止';$('wait').disabled=t
- for(let id of ['src','example','clear'])$(id).disabled=t
+ for(let id of ['src','example','clear','sensorDemo'])$(id).disabled=t
  $('replay').disabled=$('seek').disabled=t||!s.film
  $('seek').max=(s.film?.length||1)-1
  $('ports').style.whiteSpace='pre-line';$('ports').textContent=wiring()
@@ -472,6 +721,8 @@ function tab(k){
  if(k==='work')board()
 }
 for(let el of document.querySelectorAll('[data-tab]'))el.onclick=()=>tab(el.dataset.tab)
+$('fix').onclick=()=>buy(1,()=>{s.burn=false;s.hp=100;note('完全修理しました')})
+$('repair').onclick=()=>{s.burn=false;s.hp=Math.max(45,s.hp);note('予備回路に交換。車体は最低45%まで復旧。');update();persist()}
 $('launch').onclick=launch
 $('recall').onclick=()=>{sync();if(s.trip)finish('呼び戻し');update();persist()}
 $('pause').onclick=()=>{paused=!paused;update()}
@@ -540,19 +791,27 @@ async function start(m){
  }else if(remote&&!remote.data&&!cache){
  try{let offline=JSON.parse(localStorage.getItem(offlineKey));if(offline?.data&&confirm('この端末のオフライン記録を空のクラウド枠に引き継ぎますか？'))cache={data:offline.data,rev,unsent:true}}catch{}
  }
- let data=remote?.data
+ let migrated=false,data=remote?.data
  if(cache&&(!remote||(cache.unsent&&cache.rev===rev)))data=cache.data
  try{
  s=data?JSON.parse(data):fresh()
- if(s.trip)ops=compile(s.code)
+ migrated=!s.motion
+ if(migrated){
+ let old=s;s={...fresh(),food:old.food,water:old.water,parts:old.parts,lv:old.lv,size:old.size,seen:old.seen,clean:old.clean,taken:old.taken,time:old.time,wall:old.wall,runs:old.runs}
+ Object.assign(s.owned,old.owned)
+ try{localStorage.setItem(localKey+'-previous',old.code)}catch{}
+ s.log.unshift('新駆動系に換装。旧コードは端末に保管し、装備は保管庫に移動しました。')
+ }
+ if(s.trip){ops=compile(s.code);s.trip.anim=-2000}
  }catch{opening=false;s=null;$('notice').textContent='読込エラー。保存内容は変更していません。';return}
+ $('archive').hidden=true;try{let prev=localStorage.getItem(localKey+'-previous');if(prev){$('prevCode').textContent=prev;$('archive').hidden=false}}catch{}
  mode=m;frame=-1;playing=0;paused=false;inspect=base;selected='cam';rotate=0;acc=0
  $('save').textContent=remote?'クラウド接続済み':'端末保存モード'
  $('mode').textContent=m==='real'?'実時間 ⇄':'ゲーム時間 ⇄'
  $('src').value=s.code;$('listing').hidden=true
  note(!remote?'サーバー未接続。進捗はこの端末に保存します。':s.trip?'探索を再開しました':'');sync();tab('code');update()
  $('game').hidden=false;$('choose').close();last=performance.now();opening=false;dirty=false
- if(!data||cache?.unsent||m==='real')persist()
+ if(migrated||!data||cache?.unsent||m==='real')persist()
 }
 $('continue').onclick=()=>$('win').close()
 $('choose').oncancel=e=>e.preventDefault()
@@ -577,7 +836,7 @@ function run(){
  if(trip&&!s.trip){update();persist()}
  else if(now-lastHud>500||n!==s.trip?.n){
  hud();lastHud=now
- if(Math.floor(s.time)%5===0&&mode==='real')atlas()
+ if((mode==='real'&&Math.floor(s.time)%5===0)||(s.trip&&has('tx')&&has('cam')&&n!==s.trip.n))atlas()
  }
 }
 setInterval(run,65)
