@@ -1,128 +1,584 @@
-<!doctype html><html lang=ja><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>CODE FRONTIER | PICO ARCADE</title>
+<!doctype html><html lang="ja"><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1"><title>CODE FRONTIER / 灰の惑星</title>
 <style>
-*{box-sizing:border-box}body{background:#090d1b;color:#e6efff;font:14px/1.65 system-ui;margin:auto;max-width:1160px;padding:16px}header,.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}header{justify-content:space-between;margin-bottom:16px}a,b,strong,summary{color:#62efd5}a{text-decoration:none}h1{font:900 clamp(17px,3vw,26px) monospace;letter-spacing:1px;margin:0}main{display:grid;grid-template-columns:1.35fr 1fr;gap:14px}section{background:#131b31;border:1px solid #2a3855;border-radius:16px;padding:14px;margin-bottom:12px}canvas{width:100%;display:block;border-radius:10px;background:#161831}button,select{background:#243352;color:white;font:bold 13px system-ui;padding:10px;border:1px solid #405170;border-radius:8px;cursor:pointer}button:hover{border-color:#65ffde}button:disabled{opacity:.5;cursor:default}.primary{background:#65efd0;color:#102839}small,#save{color:#aebed8}h3{margin:0 0 9px;font-size:15px}#msg,#goal{color:#ffc887;margin:8px 0}progress{width:100%;accent-color:#6cf3c9}.edit{position:relative;height:232px;background:#090e20;margin:10px 0;border-radius:8px}pre,textarea{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:10px;border:0;white-space:pre;overflow:auto;font:16px/26px Consolas,monospace;tab-size:2}textarea{resize:none;color:transparent;background:transparent;caret-color:white}pre{pointer-events:none;overflow:hidden;color:#ffbf78}mark{background:#21435b;color:inherit;}summary{cursor:pointer}#stats{justify-content:space-between;margin-bottom:9px}#bots{font:14px/1.9 monospace}#keys button{padding:6px 9px;color:#9df5e9}details{margin-top:10px}#truth{padding:8px 0;color:#ffc887}@media(max-width:780px){main{display:flex;flex-direction:column;gap:0}main>div{display:contents}section{padding:10px}body{padding:9px}#lab{order:3}.edit{height:180px}header{margin-bottom:9px}#save{font-size:11px}}
+*{box-sizing:border-box}body{background:#090f16;color:#dce7ee;font:14px/1.65 system-ui;margin:auto;max-width:1360px;padding:18px;--teal:#85f2d1;--line:#293b47;--muted:#a1b5c3}button,select,input{font:inherit;accent-color:var(--teal)}button,select{background:#20313c;color:#ecf6fb;border:1px solid #354953;border-radius:7px;padding:8px 13px;cursor:pointer;font-weight:600}button:disabled{opacity:.45;cursor:default}button:enabled:hover{border-color:var(--teal)}.go,button.on{background:var(--teal);color:#0c2527;border-color:transparent}a,summary,b{color:var(--teal)}a{text-decoration:none}summary{cursor:pointer}small,.sub{color:var(--muted);font-size:12px}header,.row,nav,.spread{display:flex;align-items:center;gap:8px;flex-wrap:wrap}header,.spread{justify-content:space-between}h1,h2,h3,p{margin:0}h1{font:900 24px monospace;letter-spacing:1px}h2{font-size:17px}h3{font-size:14px}main{display:grid;grid-template-columns:1.12fr 1fr;gap:14px}main>div{min-width:0}section,article{background:#121d27;border:1px solid var(--line);border-radius:13px;padding:15px;margin-bottom:12px}article{padding:0;overflow:hidden}canvas{width:100%;display:block;touch-action:pan-y;cursor:grab}#feed{padding:10px 13px}#status{display:grid;grid-template-columns:1.45fr repeat(4,1fr);gap:1px;background:var(--line);border:1px solid var(--line);border-radius:10px;overflow:hidden;margin:15px 0}#status div{background:#15212b;padding:10px 14px}#status strong{display:block;font:700 22px monospace;color:#ffbf7e}#status div:first-child strong{color:var(--teal)}#map,#board,#shop{display:grid;gap:4px}#map{grid-template-columns:repeat(9,1fr);width:min(100%,305px)}#map button,#board button{padding:0;aspect-ratio:1;font:600 13px monospace;border-radius:5px;min-width:0}#survey{display:grid;grid-template-columns:1.2fr 1fr;gap:16px;align-items:center}#board{margin:10px auto;width:min(100%,390px);gap:5px}#board button{font-size:11px;line-height:1.28}#board i{text-align:center;align-self:center;font:13px monospace;color:var(--muted)}#shop{grid-template-columns:1fr 1fr;margin:10px 0}#shop button{text-align:left;font-size:13px;padding:8px}#shop small{display:block}#shop .on small{color:#1d4041}#log p{border-top:1px solid var(--line);padding:9px 0;font-size:13px;color:#b3c7d1;word-break:break-word}#log p:first-child{color:#f2c497}nav{margin-bottom:13px;gap:5px}nav button{flex:1;padding:10px 2px}textarea,pre{font:15px/1.65 Consolas,monospace;color:#c3fce9;white-space:pre;background:#09131b;border:1px solid #364c58;width:100%;border-radius:9px;padding:12px;overflow:auto;margin:10px 0}textarea{height:344px;resize:vertical;display:block;tab-size:2}pre{max-height:230px}#msg,#power,#hint{color:#ffc384;margin:8px 0}#syntax p,#syntax h3,#work p,#guide p{margin:10px 0}#syntax h3{color:var(--teal)}#mission{font-weight:bold}#clock{font:15px monospace}progress{width:100%;height:8px;accent-color:var(--teal)}[hidden]{display:none!important}dialog{border:1px solid #527382;border-radius:18px;background:#131f2b;color:#ecf9ff;width:min(510px,94vw);padding:24px}dialog::backdrop{background:radial-gradient(ellipse at 65% 110%,#a75044,transparent 55%),radial-gradient(ellipse at 30% 0%,#24535b,transparent 65%),#080e19}dialog button{margin-top:16px;display:block;width:100%;text-align:left;padding:16px}dialog p{margin-top:12px}dialog small{display:block;font-weight:400}hr{border:0;border-top:1px solid var(--line);margin:12px 0}.warn{color:#ffb578}#seek{width:105px}#badge{color:#ffc180}#notice{margin:10px 0;color:#ffbf7e}
+@media(max-width:850px){main{display:flex;flex-direction:column;gap:0}main>div{display:contents}#atlas{order:3}#records{order:4}body{padding:10px}section{padding:11px}h1{font-size:18px}#status div{padding:7px 4px;text-align:center}#status strong{font-size:16px}#status small{font-size:11px}#survey{gap:10px;grid-template-columns:1.5fr 1fr}#map{gap:2px}#map button{font-size:10px}textarea{font-size:16px;height:265px}#survey p{font-size:12px}#board{gap:3px}button,select{padding:8px 10px}#shop button{font-size:12px}#board button{font-size:10px}#feed{padding:8px}#status{margin:9px 0}}
 </style>
-<header><a href="./">‹ PICO ARCADE</a><h1><b>CODE</b> FRONTIER</h1><span id=save>接続中…</span></header>
-<main><div><section><div class=row id=stats></div><canvas width=720 height=332 id=map></canvas><div id=goal></div><progress id=bar></progress><div id=bots></div></section>
-<section id=lab><h3>02　基地開発</h3><div class=row><button id=factory>精錬所　鉱石 8</button><button id=bot>増産</button><button id=cpu>CPU</button><button id=ship>打ち上げ</button></div>
-<small>精錬所は毎4ターン、鉱石2を合金1に変換。機体は最大3台。CPU強化で1ターンの命令数と移動・採掘の消費電力が増えます。</small>
-<div id=chip hidden><hr><h3>03　帰還回路 ＆ 制御OS</h3>
-<div class=row>満載 A<select id=g1><option>AND</option><option>OR</option><option>XOR</option></select>低電力 B → X</div>
-<div class=row>X<select id=g2><option>AND</option><option>OR</option><option>XOR</option></select><select id=wire><option>積荷あり C</option><option>低電力 B</option><option>満載 A</option></select> → flag</div><div id=truth></div>
-目標は満載または低電力なら帰還。全ケース正解で打ち上げ許可。<button id=apply>回路用コードを挿入</button>
-<p>OS の採掘先選択 <select id=os><option>近い順</option><option>残量優先</option><option>機体別に分散</option></select></p></div></section></div>
-<section><h3>01　制御プログラム　<small>ROVER.OS</small></h3>
-<div class=row><button class=primary id=run>▶ 実行</button><button id=step>▷ 1命令</button><button id=back>回収</button><select id=speed><option value=1>1×</option><option value=3>3×</option><option value=8>8×</option></select></div>
-<div id=msg>実行を押して最初の鉱石を集めよう。</div>
-<div class=edit><pre id=paint></pre><textarea id=code spellcheck=false autocapitalize=off maxlength=1500 aria-label="制御プログラム"></textarea></div>
-<div class=row id=keys></div><details open><summary>命令リファレンス</summary>
-各機が上から順に実行し、末尾で先頭に戻ります。移動中は同じ命令を繰り返します。<br>
-<b>seek</b>　鉱脈へ移動。枯渇すると別の場所に出現<br><b>mine</b>　鉱石を1個採掘（最大4個）<br><b>home</b>　基地へ移動<br><b>dock</b>　基地で納品・充電<br><b>if full 5</b>　満載なら5行目へ<br><b>if low 5</b>　電池35%以下なら5行目へ<br><b>if flag 5</b>　自作回路が1なら5行目へ<br><b>goto 1</b>　1行目へジャンプ</details>
-<p><button id=sample>初期コード</button> <button id=manual>保存</button></p>
-<small>編集すると停止し、全機の実行位置が先頭に戻ります。電池切れで積荷を失い基地へ帰還。回収でも積荷は失われます。少ないターンでの打ち上げを目指そう。</small><p><button id=reset>開拓をやり直す</button></p></section></main>
+<header><div class=row><a href="./">‹ ARCADE</a><h1>CODE <b>FRONTIER</b></h1><small>灰の惑星</small></div><div class=row><small id=save>未接続</small><button id=backup>保存</button><button id=mode>時間モード</button></div></header>
+<div id=status></div>
+<main hidden id=game><div>
+<article><canvas width=960 height=492 id=scene aria-label="シェルターと探索映像"></canvas><div class=spread id=feed><small>ドラッグで視点回転</small><div class=row><button id=replay>録画再生</button><input type=range id=seek min=0 value=0 aria-label="録画位置"><button id=home>基地</button></div></div></article>
+<section id=atlas><div class=spread><h2>測量図　<small>北 ↑</small></h2><b id=count></b></div><hr><div id=survey><div id=map></div><div><h3 id=place></h3><p id=detail></p><hr><p class=sub>⌂ 基地　· 未測量<br>◆ 部品　✚ 食料　● 水<br>緑は浄化中。外周は耐蝕シール必須。</p></div></div><div id=hint></div></section>
+<section id=records><h2>帰還レポート</h2><div id=log></div></section>
+</div><div>
+<section><div class=spread><span id=clock></span><span id=badge></span></div><div id=mission></div><progress id=progress max=81></progress><div id=power></div><div class=row><button class=go id=launch>出撃</button><button id=recall>帰還</button><button id=pause>一時停止</button><select id=speed aria-label="ゲーム速度"><option value=1>1倍速</option><option value=4>4倍速</option><option value=12>12倍速</option></select><button id=wait>5分経過</button></div><div id=msg role=status></div></section>
+<section><nav><button data-tab=code>コード</button><button data-tab=work>改造</button><button data-tab=syntax>言語仕様</button><button data-tab=guide>運用手帳</button></nav>
+<div id=code><div class=spread><h3>制御プログラム</h3><small>RAM 256 × 32bit</small></div>
+<textarea id=src spellcheck=false autocorrect=off autocapitalize=off wrap=off aria-label="制御プログラム"></textarea>
+<div class=row><button id=check>構文・PC確認</button><button id=example>初期コード</button><button id=clear>消去</button></div>
+<div class="sub" id=lengthInfo></div><pre hidden id=listing></pre><hr><p id=ports></p><p class=sub>出撃ごとにRAMはゼロに戻ります。初期コードは東へ3区画移動し、部品を最大6個持ち帰ります。</p></div>
+<div hidden id=work><div class=spread><h2 id=lab></h2><button id=upgrade></button></div><p id=labtxt></p><hr><div class=spread><h3 id=dimensions></h3><button id=expand></button></div><div id=board></div><div id=placement></div><div class=row><button id=remove>取り外す</button><button id=turn>回転</button></div><div id=shop></div><div id=wiring></div></div>
+<div hidden id=syntax>
+<h3>メモリと実行順</h3><p>1行1命令。クラウド用のコード上限は保存形式で5,500バイト。行末の ; は省略可。// から行末、/* から */ まではコメント。宣言は先頭にまとめます。名前は英字または _ で始め、以後は数字も使用可。大文字と小文字は区別します。</p>
+<pre>#pc:0
+#x:1
+#data[8]:2
+x=get(2,1)
+data[0]=add(x,1)
+pc=if(big(data[0],4),3,0)
+set(1,3,1)</pre>
+<p>符号付き32ビット整数。加減算は32ビットで折り返します。配列は添字0からで、上の例は2〜9番地を使用。添字には式も指定可能です。配列名だけなら先頭要素を参照します。</p>
+<p>0番地はPC。空行・コメント・宣言を除く最初の命令が0です。通常は1ずつ増え、PCに代入すると指定先へ直接移ります。末尾、電池切れ、範囲外で帰還。構文・PC確認で命令番号を表示します。</p>
+<h3>命令一覧</h3><p>if(条件,A,B)　非ゼロならA、ゼロならB。選んだ式だけを実行。ほかの引数は左から評価します。</p><p>add(A,B)　A+B　／　sub(A,B)　A−B</p><p>is(A,B)　等しいと1　／　not(A,B)　異なると1<br>big(A,B)　A＞Bで1　／　inv(A)　ゼロで1<br>各比較で条件が成立しない場合は0です。</p><p>get(行,列)　入力を読む。非入力ピンは実装済み1、空き0。<br>set(行,列,値)　出力を実行。成功1、失敗・値0は0。1行につき成功する出力は1回です。</p>
+<h3>配線とループの例</h3><p>座標は1から。改造タブに現在のピン一覧があります。初期配線で北へ進み、Zが1になったら部品回収を試みて帰還する例です。</p>
+<pre>#pc:0
+set(1,1,1)
+pc=if(big(get(2,2),1),0,2)
+set(1,2,1)
+set(1,3,1)</pre></div>
+<div hidden id=guide><h2>居住者 04 ／ 生存記録</h2><p>外気の毒性が上がり、地上に出られるのは相棒の探査機だけになった。シェルターを維持しながら全81区画を測量する。</p>
+<p><b>01　出撃</b>　基地は (4,4)。座標は東にX、南にZが増えます。最初は画面を見ずに命令を書き、帰還レポートで結果を確認します。北隣は食料、南隣は水、東3区画は部品です。</p>
+<p><b>02　補給</b>　初期装備で回収できるのは部品2個。食料と水には培養槽と浄水器が必要です。現地で各モジュールの先頭ピンに1を書き込むと6個ずつ入手できます。資源は5分で再生。食料は15分、水は10分ごとに1消費。どちらかが尽きると次の出撃の電池が15減ります。予備電源で必ず帰還できます。</p>
+<p><b>03　改造</b>　モジュールを選び、基板の左上にしたいマスを押して設置。購入後は付け替え自由です。録画は記録カメラを付けた探索のみ。送信機も付けるとライブ映像に切り替わります。録画は直近の探索の行動を3Dで再現します。</p>
+<p><b>04　浄化</b>　汚染80未満で進入または浄化すると測量成功。浄化後は徐々に汚染が戻ります。外周では耐蝕シールで進入し、浄化器を作動させてください。確定した探索度は減りません。</p>
+<p><b>05　時間</b>　1命令は6秒、電池1。実時間では閉じている間も進行。ゲーム時間では探索中か「5分経過」を押した時だけ進み、1倍速で実際の0.6秒が6秒です。停止中と閉じている間は進みません。</p><hr><button id=reset>このモードを初期化</button></div>
+</section></div></main>
+<dialog id=win><h1>100%　<b>SURVEY COMPLETE</b></h1><p>最後の空白が地図から消えた。窓の外はまだ霞んでいる。けれど、相棒と歩いたすべての道が、ここに残っている。</p><p id=result></p><button id=continue>シェルターに戻る</button></dialog>
+<dialog id=choose><h1>CODE <b>FRONTIER</b></h1><img src="code-frontier.svg?v=ash" style="width:100%;border-radius:9px;margin-top:12px;max-height:21vh;object-fit:cover" alt=""><p>汚染された地表に、相棒のロボットを送り出そう。コードと回路を組み、全81区画を測量する。</p><button data-mode=game>ゲーム時間　／　シミュレーション<small>探索時だけ進行。停止・倍速・時間送りに対応。</small></button><button data-mode=real>リアルタイム　／　常時進行<small>1命令に実時間6秒。閉じている間も探索、消費、再汚染が進行します。</small></button><p class=sub>モードごとに別のデータを保存します。</p><p id=notice></p></dialog>
 <script src="pico-save.js"></script><script>
-const $=id=>document.getElementById(id),sample='if full 6\nif low 6\nseek\nmine\ngoto 1\nhome\ndock',robot=()=>({x:0,y:0,e:100,n:0,p:0}),fresh=()=>({bots:[robot()],ore:0,metal:0,t:0,cpu:1,f:false,win:false,code:sample,wire:0,g1:0,g2:0,os:0,mines:[[4,1,12],[6,3,18],[8,0,24]],seed:42})
-let s=fresh(),running=false,ops=[],db,rev,busy=false,dirty=false,ready=false
-const code=$('code'),ctx=$('map').getContext('2d'),msg=t=>$('msg').textContent=t
-function gate(i,a,b){return i===0?a&&b:i===1?a||b:a!==b}
-function flag(a,b,c){return gate(s.g2,gate(s.g1,a,b),[c,b,a][s.wire])}
-function tests(){return [[false,false,false],[false,true,false],[false,false,true],[false,true,true],[true,false,true],[true,true,true]].map(v=>flag(...v)===(v[0]||v[1]))}
-function stop(){running=false;$('run').textContent='▶ 実行'}
-function compile(){
-ops=code.value.trimEnd().split('\n').map(l=>l.trim().toLowerCase().split(/\s+/))
-let i=ops.findIndex(o=>!(/^(seek|mine|home|dock|(goto|if (full|low|flag)) [1-9]\d*)$/.test(o.join(' '))&&!(+o.at(-1)>ops.length)))
-if(i>=0){msg((i+1)+'行目の命令または移動先を確認してください');stop();return false}return true}
-function tick(single){
-if(s.win)return
-s.t++;dirty=true
-let log=''
-s.bots.forEach((r,i)=>{
-for(let j=0;j<(single?1:s.cpu);j++){
-let [op,a,b]=ops[r.p],p=r.p+1,full=r.n===4,low=r.e<=35
-let dist=m=>Math.abs(m[0]-r.x)+Math.abs(m[1]-r.y)
-if(op==='if'){if(a==='full'?full:a==='low'?low:flag(full,low,r.n>0))p=b-1}
-if(op==='goto')p=a-1
-if(op==='seek'||op==='home'){
-let m=op==='home'?[0,0]:s.os===2?s.mines[i]:s.mines.reduce((u,v)=>(s.os?v[2]>u[2]:dist(v)<dist(u))?v:u)
-if(dist(m)){if(r.x!==m[0])r.x+=Math.sign(m[0]-r.x);else r.y+=Math.sign(m[1]-r.y);r.e-=s.cpu+1}
-if(dist(m))p=r.p
+
+'use strict';
+function compile(src){
+ const symbols=new Map(),used=new Set(),ops=[],arity={if:3,add:2,sub:2,is:2,big:2,not:2,inv:1,get:2,set:3};
+ let line=1,block=false
+ function fail(m){throw Error(line+'行目　'+m)}
+ for(const raw of src.split('\n')){
+ let s=''
+ for(let i=0;i<raw.length;i++){
+ const pair=raw.slice(i,i+2)
+ if(block){if(pair==='*/'){block=false;i++}}
+ else if(pair==='//')break
+ else if(pair==='/*'){block=true;i++;s+=' '}
+ else s+=raw[i]
+ }
+ s=s.trim().replace(/;$/,'').trim()
+ if(s.startsWith('#')){
+ let d=s.match(/^#\s*([a-zA-Z_]\w*)\s*(?:\[\s*(\d+)\s*\])?\s*:\s*(\d+)$/)
+ if(!d||ops.length)fail('宣言は先頭に #名前[長さ]:番地')
+ let [,name,len='1',addr]=d;len=+len;addr=+addr
+ if(symbols.has(name)||!len||addr+len>256)fail('名前重複またはメモリ範囲外')
+ for(let k=addr;k<addr+len;k++){if(used.has(k))fail('番地 '+k+' は使用中');used.add(k)}
+ symbols.set(name,{addr,len})
+ }else if(s){
+ const ts=s.match(/[A-Za-z_]\w*|-?\d+|[^\s]/g);let i=0
+ function take(t){if(ts[i++]!==t)fail(t+' が必要です')}
+ function expr(depth=0){
+ if(depth>32)fail('入れ子は32段まで')
+ const t=ts[i++]
+ if(!t)fail('式が必要です')
+ if(/^-?\d+$/.test(t)){if(+t>2147483647||+t< -2147483648)fail('32bit整数の範囲外');return {num:+t}}
+ if(ts[i]==='('){
+ if(!Object.hasOwn(arity,t))fail('不明な命令 '+t)
+ i++;let args=[]
+ for(let j=0;j<arity[t];j++){if(j)take(',');args.push(expr(depth+1))}
+ take(')');return {fn:t,args}
+ }
+ if(!symbols.has(t))fail('未宣言の変数 '+t)
+ let ref={...symbols.get(t)}
+ if(ts[i]==='['){i++;ref.index=expr(depth+1);take(']')}
+ return ref
+ }
+ let left=expr(),right
+ if(ts[i]==='='){i++;if(left.addr===undefined)fail('代入先が不正です');right=expr()}
+ else if(!left.fn)fail('代入か命令が必要です')
+ if(i!==ts.length)fail('余分な文字 '+ts[i])
+ ops.push({left,right,line,s})
+ }
+ line++
+ }
+ if(block)fail('コメントが閉じていません')
+ if(!ops.length)fail('命令を入力してください')
+ return ops
 }
-if(op==='mine'){
-let m=s.mines.find(m=>!dist(m))
-if(m&&!full){r.n++;r.e-=s.cpu+1;if(!--m[2]){
-let rand=n=>(s.seed=s.seed*16807%2147483647)%n
-do{m[0]=3+rand(6);m[1]=rand(4)}while(s.mines.some(v=>v!==m&&v[0]===m[0]&&v[1]===m[1]))
-m[2]=10+rand(16);log='新しい鉱脈を発見！'}}
-else log=full?'満載です。home で帰還':'鉱脈の上で mine を実行してください'}
-if(op==='dock'){if(!r.x&&!r.y){s.ore+=r.n;log='納品 ＋'+r.n+'　充電完了';r.e=100;r.n=0}else log='dock は基地で実行してください'}
-r.p=p%ops.length
-if(r.e<=0){Object.assign(r,robot());log='電池切れで緊急帰還';break}
-}})
-if(s.f&&s.t%4===0&&s.ore>=2){s.ore-=2;s.metal++}
-if(log)msg(log)
-render()}
-function draw(){
-let c=ctx
-function box(x,y,w,h,col){c.fillStyle=col;c.fillRect(x,y,w,h)}
-function label(x,y,str,col='#fff'){c.fillStyle=col;c.font='bold 17px monospace';c.fillText(str,x,y)}
-let sky=c.createLinearGradient(0,0,0,140);sky.addColorStop(0,'#161736');sky.addColorStop(1,'#cb677d');box(0,0,720,332,sky)
-for(let i=0;i<65;i++)box(i*317%720,i*i%108,2,2,'#fff9')
-c.fillStyle='#ffb579';c.beginPath();c.arc(566,85,58,0,7);c.fill()
-for(let x=0;x<720;x+=8){let y=102+17*Math.sin(x/54)+8*Math.cos(x/13);box(x,y,8,150,'#483467')}
-box(0,128,720,204,'#121934')
-label(20,33,'KEPLER  /  07     T+'+s.t,'#a4ffef')
-for(let x=0;x<9;x++)for(let y=0;y<4;y++)box(x*80+2,130+y*51,76,47,(x+y)%2?'#242643':'#282b4b')
-box(11,92,55,54,'#5e83aa');box(19,82,38,12,'#dae6ef');box(24,106,32,34,'#172341');label(16,76,'BASE')
-if(s.f){box(100,89,54,39,'#dd785d');box(122,64,16,36,'#b77373');label(108,116,'FAB')}
-for(let [x,y,n] of s.mines){c.save();c.translate(x*80+27,y*51+153);c.fillStyle='#67ffe0';c.fill(new Path2D('M-8 13L-19 -8L-7 -4L0 -24L8 -13L6 0L19 -10L13 13Z'));box(-5,-7,5,18,'#268baf');label(21,6,n);c.restore()}
-s.bots.forEach((r,i)=>{let x=r.x*80+3+i*23,y=r.y*51+156;box(x,y,23,20,'#101629');box(x,y,22,16,['#ffac50','#ff84bd','#aabaff'][i]);box(x+4,y+4,14,7,'#101629');box(x+7,y+5,3,4,'white');box(x+13,y+5,3,4,'white')})
-if(s.win){box(0,106,720,116,'#091124ef');c.textAlign='center';c.font='bold 36px monospace';c.fillStyle='#67ffe0';c.fillText('LAUNCH SUCCESS',360,159);label(360,193,s.t+' TURNS');c.textAlign='left'}}
-function paint(){
-$('paint').replaceChildren(...code.value.split('\n').map((l,i)=>{
-let el=document.createElement(s.bots[0].p===i?'mark':'span'),b=document.createElement('b');let k=l.search(/\S\s/)+1||l.length;b.textContent=l.slice(0,k);el.append(b,l.slice(k));let line=document.createElement('span');line.append(el,'\n');return line}))
-$('paint').scrollTop=code.scrollTop;$('paint').scrollLeft=code.scrollLeft}
-code.onscroll=paint
-function render(){
-draw();paint()
-$('stats').innerHTML='<b>◆ 鉱石 '+s.ore+'</b><strong>▰ 合金 '+s.metal+'</strong> CPU ×'+s.cpu
-$('bots').innerHTML=s.bots.map((r,i)=>'R0'+(i+1)+'　電池 '+r.e+'%　積荷 '+r.n+'/4　次 '+(r.p+1)+'行').join('<br>')
-let pass=tests().filter(Boolean).length,n=s.bots.length,cost=n*5
-$('goal').textContent=s.win?'開拓完了！ '+s.t+' ターン':!s.f?'目標 1/3　鉱石8個で精錬所を建設':pass<6?'目標 2/3　帰還回路を完成させよう':'目標 3/3　2台以上・CPU ×2以上・合金30で打ち上げ'
-$('bar').value=s.win?1:!s.f?Math.min(8,s.ore)/24:pass<6?1/3+pass/18:2/3+Math.min(30,s.metal)/90
-$('chip').hidden=!s.f;$('truth').textContent='回路テスト '+pass+'/6　'+tests().map(x=>x?'✓':'×').join(' ')
-$('factory').disabled=s.f||s.ore<8
-$('bot').textContent=n===3?'機体 MAX':'機体追加 合金'+cost;$('bot').disabled=n===3||s.metal<cost
-$('cpu').textContent=s.cpu===3?'CPU MAX':'CPU強化 合金'+s.cpu*4;$('cpu').disabled=s.cpu===3||s.metal<s.cpu*4
-$('ship').disabled=s.win||!s.f||pass<6||n<2||s.cpu<2||s.metal<30
+function execute(op,ram,read,write){
+ function address(v){let i=v.index?value(v.index):0;if(i<0||i>=v.len)throw Error('添字 '+i+' が範囲外');return v.addr+i}
+ function value(v){
+ if(v.num!==undefined)return v.num
+ if(v.addr!==undefined)return ram[address(v)]
+ const [x,y,z]=v.args,a=value(x)
+ if(v.fn==='if')return value(a?y:z)
+ if(v.fn==='inv')return +!a
+ const b=value(y)
+ switch(v.fn){
+ case 'big':return +(a>b)
+ case 'is':return +(a===b)
+ case 'not':return +(a!==b)
+ case 'add':return (a+b)|0
+ case 'sub':return (a-b)|0
+ case 'get':return read(a,b)|0
+ case 'set':return write(a,b,value(z))|0
+ }
+ }
+ let dst=op.right?address(op.left):-1,result=value(op.right||op.left)
+ if(dst!==-1)ram[dst]=result
+ if(dst!==0)ram[0]++
 }
-function edit(){stop();s.code=code.value;s.bots.forEach(r=>r.p=0);dirty=true;render();msg('編集済み。実行で先頭から再開します')}
-code.oninput=edit
-for(let k of ['seek','mine','home','dock','if full ','if low ','if flag ','goto ']){
-let el=document.createElement('button');el.textContent=k;el.onclick=()=>{let i=code.selectionStart;code.setRangeText((i&&code.value[i-1]!=='\n'?'\n':'')+k,i,code.selectionEnd,'end');code.focus();edit()};$('keys').append(el)}
-$('sample').onclick=()=>{code.value=sample;edit()}
-$('apply').onclick=()=>{code.value='if flag 5\nseek\nmine\ngoto 1\nhome\ndock';edit()}
-$('run').onclick=()=>{if(running)return stop();if(!s.win&&compile()){running=true;$('run').textContent='Ⅱ 停止';msg('実行中　水色の行が R01 の次の命令です')}}
-$('step').onclick=()=>{stop();if(compile())tick(true)}
-function loop(){if(running)tick(false);setTimeout(loop,420/$('speed').value)}
-function bind(id,fn){$(id).onclick=()=>{fn();dirty=true;render();save()}}
-bind('back',()=>{stop();s.bots.forEach(r=>Object.assign(r,robot()))})
-bind('factory',()=>{s.f=true;s.ore-=8})
-bind('cpu',()=>{s.metal-=4*s.cpu++})
-bind('bot',()=>{s.metal-=5*s.bots.length;s.bots.push(robot())})
-bind('ship',()=>{stop();s.win=true;msg('打ち上げ成功！')})
-bind('reset',()=>{if(confirm('現在の開拓データを消して最初から開始しますか？')){s=fresh();init()}})
-const selects=['g1','g2','os','wire']
-for(let k of selects)$(k).onchange=()=>{s[k]=$(k).selectedIndex;dirty=true;render()}
-function init(){stop();code.value=s.code;for(let k of selects)$(k).selectedIndex=s[k];render()}
-async function save(){
-if(!db||busy||!dirty)return
-busy=true;dirty=false;$('save').textContent='保存中…'
-try{rev=await db.write(rev,JSON.stringify(s));$('save').textContent='クラウド保存済み'}catch(e){dirty=true;$('save').textContent='保存失敗・通信とIDを確認'}finally{busy=false}}
-$('manual').onclick=()=>{dirty=true;save()}
-async function boot(){
-init();document.querySelector('main').inert=true
-try{let id=await PicoSave.identify();let d=PicoSave.game('code-frontier',id),v=await d.read();if(v.data)s=JSON.parse(v.data);rev=v.rev;db=d;$('save').textContent='クラウド接続済み'}
-catch{$('save').textContent='保存不可・再読込で再接続'}
-init();document.querySelector('main').inert=false;loop();setInterval(save,12000);document.addEventListener('visibilitychange',()=>{if(document.hidden)save()})}
-boot()
+
+const $=id=>document.getElementById(id),N=9,base=40,X=i=>i%9,Z=i=>Math.floor(i/9),ring=i=>Math.max(Math.abs(X(i)-4),Math.abs(Z(i)-4))
+const sample=`// 東へ3区画。毎回採取して帰還
+#pc:0
+#count:1
+#route[3]:2
+route[0]=2
+route[1]=2
+route[2]=2
+set(1,1,route[count])
+set(1,2,1)
+count=add(count,1)
+pc=if(is(count,3),7,3)
+set(1,3,1)`
+const mods={
+ drive:['駆動・回収',3,1,0,0,'移動 / 部品回収 / 帰還','#f6b557'],
+ nav:['航法計',3,1,0,0,'X / Z / 電池','#88c9ed'],
+ food:['培養槽',1,2,2,1,'食料採取 / 食料在庫','#a7df83'],
+ water:['浄水器',2,1,2,1,'給水 / 水在庫','#77bfee'],
+ cam:['記録カメラ',2,2,3,1,'探索後に録画再生（自動）','#88e5c0'],
+ air:['浄化器',2,1,4,2,'浄化 / 汚染度','#74e7dd'],
+ radar:['分析計',1,2,3,1,'資源種 / 測量済み','#e4ca89'],
+ tx:['映像送信機',3,2,6,3,'カメラと併用で生中継','#ee99ba'],
+ cell:['増設電池',2,2,5,2,'電池 +48（自動）','#ed9569'],
+ seal:['耐蝕シール',3,2,8,4,'外縁部の走行許可（自動）','#ac9efa']
+}
+const fresh=()=>({time:0,wall:Date.now(),food:18,water:18,parts:0,lv:1,size:4,owned:{drive:1,nav:1},board:{drive:[1,1],nav:[2,1]},seen:[base],clean:{},taken:{},code:sample,log:['居住区に到着。東側の廃材を回収しよう。'],trip:null,film:null,runs:0})
+let s,mode,ops,playing=0,selected='cam',page='code',frame=-1,dirty=false,db,rev,busy=false,localKey,paused=false,inspect=0
+const has=k=>!!s.board[k],cap=()=> (has('cell')?88:40)-(s.food&&s.water?0:15)
+const gas=i=>i===base?0:Math.min(100,Math.max(0,ring(i)*22+6-Math.max(0,(s.clean[i]||0)-s.time)/9|0))
+function resource(i){if(i===base||s.taken[i]>s.time)return 0;return [41,42,43].includes(i)?1:i===31?2:i===49?3:1+((i*17+X(i)*3+Z(i)*7)%5)%3}
+const names=['空','部品','食料','水']
+function advance(dt){
+ let t=s.time
+ s.time+=dt
+ for(let [k,p] of [['food',900],['water',600]])s[k]=Math.max(0,s[k]-Math.floor(s.time/p)+Math.floor(t/p))
+}
+function pin(r,c){
+ for(let [k,[y,x]] of Object.entries(s.board)){
+ let [w,h]=dims(k)
+ if(r>=y&&r<y+h&&c>=x&&c<x+w)return [k,s.board[k][2]?(c-x)*h+r-y:(r-y)*w+c-x]
+ }
+ return ['',-1]
+}
+function read(r,c){
+ let [k,p]=pin(r,c),t=s.trip
+ if(k==='nav')return [X(t.i),Z(t.i),t.e][p]
+ if(k==='air'&&p===1)return gas(t.i)
+ if((k==='food'||k==='water')&&p===1)return s[k]
+ if(k==='radar')return p?+(s.seen.includes(t.i)||t.scan.includes(t.i)):resource(t.i)
+ return k?1:0
+}
+function trace(t,a){t.events.push([t.i,a,gas(t.i),resource(t.i),t.e,t.n]);if(t.events.length>160)t.events.shift()}
+function survey(t){if(gas(t.i)<80&&!t.scan.includes(t.i)&&!s.seen.includes(t.i))t.scan.push(t.i)}
+function write(r,c,v){
+ const [k,p]=pin(r,c),t=s.trip
+ if(!v||t.end||t.acted===t.n)return 0
+ if(k==='drive'&&p===2){t.end='帰還命令';return 1}
+ let a=0
+ if(k==='drive'&&p===0){
+ if(v<1||v>4)return 0
+ let x=X(t.i)+[0,0,1,0,-1][v],z=Z(t.i)+[0,-1,0,1,0][v]
+ if(x<0||x>8||z<0||z>8){t.block++;return 0}
+ let i=z*9+x
+ if(ring(i)===4&&!has('seal')){t.block++;return 0}
+ t.i=i;a=v;survey(t)
+ }else if(k==='drive'&&p===1||(k==='food'||k==='water')&&p===0){
+ let type=resource(t.i)
+ if(!type)return 0
+ if(k==='drive'&&type!==1){t.missed=type;return 0}
+ if(k==='food'&&type!==2||k==='water'&&type!==3)return 0
+ t.bag[type]+=type===1?2:6;s.taken[t.i]=s.time+300;a=4+type
+ }else if(k==='air'&&p===0&&t.i!==base){
+ s.clean[t.i]=s.time+900;survey(t);a=8
+ }else return 0
+ t.acted=t.n;trace(t,a);return 1
+}
+function finish(reason){
+ let t=s.trip
+ s.runs++;s.parts+=t.bag[1];s.food+=t.bag[2];s.water+=t.bag[3];s.seen.push(...t.scan)
+ s.film=has('cam')?t.events:null;frame=-1;playing=0
+ s.log.unshift('出撃 '+s.runs+' ｜ '+reason+' ・ '+t.n+' 命令 / 終点 ('+X(t.i)+','+Z(t.i)+') ・ 新規 '+t.scan.length+' ・ 部品 +'+t.bag[1]+' 食料 +'+t.bag[2]+' 水 +'+t.bag[3]+' ・ 進入不可 '+t.block+(t.missed?' ・ '+(t.missed===2?'培養槽':'浄水器')+'の出力ピンを使用してください':'')+' ・ RAM[0..5] '+t.ram.slice(0,6).join(' '))
+ s.log.length=Math.min(s.log.length,5)
+ if(s.seen.length===81&&t.scan.length&&!$('win').open&&!opening){
+ $('result').textContent='全81区画 ／ 出撃 '+s.runs+' 回 ／ 経過 '+Math.floor(s.time/60)+' 分'
+ $('win').showModal()
+ }
+ s.trip=null;dirty=true;paused=false;note(s.log[0])
+}
+function tick(){
+ let t=s.trip;if(!t)return;t.anim=performance.now()
+ let op=ops[t.ram[0]]
+ if(!op)return finish('PC範囲外')
+ t.n++;t.e--
+ try{execute(op,t.ram,read,write)}catch(e){return finish(op.line+'行目 '+e.message)}
+ if(t.end||t.e<1||t.ram[0]===ops.length)finish(t.end||(!t.e?'予備電源で帰還':'命令終了'))
+ else if(!ops[t.ram[0]])finish('PC範囲外')
+}
+function sync(now=Date.now()){
+ if(!s||mode!=='real'||now<=s.wall)return
+ let delta=(now-s.wall)/1000;s.wall=now
+ while(s.trip&&delta>=6-s.trip.wait){
+ let step=6-s.trip.wait;advance(step);delta-=step;s.trip.wait=0;tick();dirty=true
+ }
+ if(s.trip)s.trip.wait+=delta
+ advance(delta)
+}
+function launch(){
+ if(s.trip)return
+ try{ops=compile(s.code)}catch(e){return note(e.message)}
+ sync();frame=-1;playing=0;paused=false
+ s.film=null;let t=s.trip={ram:Array(256).fill(0),i:base,e:cap(),scan:[],bag:[0,0,0,0],n:0,events:[],block:0,wait:0}
+ trace(t,0);note('出撃しました');update();persist()
+}
+
+const canvas=$('scene'),ctx=canvas.getContext('2d'),W=960,H=492
+let yaw=-.43,drag=null,lastDraw=0
+canvas.onpointerdown=e=>{drag=e.clientX;canvas.setPointerCapture(e.pointerId)}
+canvas.onpointermove=e=>{if(drag!==null){yaw+=(e.clientX-drag)*.009;drag=e.clientX}}
+canvas.onlostpointercapture=()=>drag=null
+function render(now){
+ requestAnimationFrame(render)
+ if(!s||now-lastDraw<50)return
+ lastDraw=now
+ if(playing&&now>playing){if(frame>=s.film.length-1)playing=0;else{frame++;playing=now+700}}
+ let live=s.trip&&has('tx')&&has('cam'),events=live?s.trip.events:s.film
+ let j=live?events.length-1:frame,ev=events?.[j],field=!!ev
+ if(field!==!!canvas.field){canvas.field=field;yaw=field?.46:-.43}
+ const c=ctx,sec=now/1000
+ let day=c.createLinearGradient(0,0,0,355)
+ day.addColorStop(0,field?'#343956':'#18283d');day.addColorStop(.64,field?'#de8070':'#987574');day.addColorStop(1,'#ffce85')
+ c.fillStyle=day;c.fillRect(0,0,W,H)
+ function rect(x,y,w,h,color){c.fillStyle=color;c.fillRect(x,y,w,h)}
+ for(let n=0;n<75;n++)rect((n*277)%960,n*n%146,2,2,'#ffeecc88')
+ const sun=690-180*Math.sin(yaw)
+ c.fillStyle='#ffdc9e';c.beginPath();c.arc(sun,124,51,0,7);c.fill()
+ for(let n=0;n<3;n++)for(let x=0;x<W;x+=4){
+ let l=x+yaw*240+480*n,y=168+n*38+Math.sin(l/60)*23+Math.cos(l/103)*30+Math.sin(l/14)*6
+ rect(x,y,4,H,['#855568','#493951','#272b40'][n])}
+ let f=[],cs=Math.cos(yaw),sn=Math.sin(yaw),tilt=field?.39:.32,ct=Math.cos(tilt),st=Math.sin(tilt),dist=field?7:9
+ function proj([x,y,z]){
+ let u=x*cs-z*sn,v=z*cs+x*sn,h=y-(field?.74:1.05),d=dist-v*ct-h*st
+ return [480+665*u/d,270-665*(h*ct-v*st)/d,d]
+ }
+ function face(points,col,bias=0){
+ let a=points.map(proj)
+ if(a.some(p=>p[2]<.4))return
+ f.push([a.reduce((t,p)=>t+p[2],0)/a.length+bias,a,col])
+ }
+ function box(x,y,z,w,h,l,color){
+ let a=x-w/2,b=x+w/2,m=z-l/2,n=z+l/2,t=y+h
+ let p=[[a,y,m],[b,y,m],[b,y,n],[a,y,n],[a,t,m],[b,t,m],[b,t,n],[a,t,n]]
+ let tint=(color,k)=>'#'+color.slice(1).match(/../g).map(v=>Math.floor(parseInt(v,16)*k).toString(16).padStart(2,'0')).join('')
+ for(let [ids,k] of [[[4,5,6,7],1],[[0,1,5,4],.74],[[1,2,6,5],.69],[[2,3,7,6],.89],[[3,0,4,7],.8]])face(ids.map(i=>p[i]),k===1?color:tint(color,k))
+ }
+ const dark='#202b39',steel='#57697b',gold='#ffad48',mint='#65ffdf',white='#d7e3d9'
+ function shadow(x,z,w,l){
+ for(let side of [-1,1])face([[x-w,.025,z],[x+w,.025,z],[x+w*.86,.025,z+l*side],[x-w*.75,.025,z+l*side]],'#10132370',-.065)
+ }
+ function rover(x,z){
+ shadow(x,z,.87,.73)
+ for(let a of [-1,1])for(let b of [-1,0,1]){
+ box(x+a*.55,.02,z+b*.47,.29,.42,.4,dark)
+ box(x+a*.7,.11,z+b*.47,.04,.23,.23,steel)}
+ box(x,.25,z,1,.46,1.38,gold);box(x,.71,z,.84,.09,.9,steel)
+ box(x,.77,z,.21,.32,.2,dark);box(x,1,z,.94,.47,.62,white)
+ box(x,1.08,z+.32,.8,.3,.05,dark)
+ for(let a of [-1,1])box(x+a*.2,1.15,z+.36,.13,.13,.04,mint)
+ box(x,.44,z+.704,.82,.13,.04,dark)
+ for(let a of [-1,1])box(x+a*.31,.45,z+.735,.13,.09,.025,'#fff0aa')
+ if(has('tx')){box(x+.37,1.44,z-.22,.04,.56,.04,steel);box(x+.37,2,z-.22,.24,.04,.13,white)}
+ if(has('water'))box(x+.53,.56,z,.19,.3,.51,'#65b9ff')
+ if(has('food'))box(x-.53,.56,z,.19,.3,.51,'#b1d968')
+ box(x-.35,1.44,z,.035,.45,.035,white);box(x-.35,1.88,z,.085,.085,.085,sec%1<.5?gold:mint)
+ if(has('cam'))box(x+.25,1.46,z,.3,.21,.3,dark)
+ if(has('air'))box(x,.62,z-.55,.8,.28,.24,mint)
+ }
+ if(!field){
+ for(let x=-4;x<=4;x++)for(let z=-2;z<=2;z++)box(x*1.18,-.21,z*1.18,1.16,.21,1.16,(x+z)%2?steel:'#49596b')
+ for(let x of [-5,-2.6,2.6,5]){
+ box(x,0,-2.68,.22,4.1,.27,dark);box(x,.96,-2.5,.08,2.86,.04,mint)}
+ box(0,0,-2.73,10.25,.8,.28,dark);box(0,3.97,-2.73,10.25,.23,.28,dark)
+ for(let a of [-1,1])box(1.45+a*1,.02,.5,.06,.05,2.65,gold)
+ box(-2.35,0,-1.56,2.95,1,.8,dark);box(-2.35,1,-1.56,3.1,.09,.9,steel)
+ for(let x of [-3.18,-2.16,-1.14]){
+ box(x,1.1,-1.76,.95,.74,.15,dark)
+ for(let k=0;k<4;k++)box(x-.08,1.23+k*.13,-1.67,.46+.23*Math.sin(k*4+x+sec),.04,.03,mint)}
+ for(let j=0;j<3;j++){
+ let x=-4.36,z=-.66+j*1.04
+ box(x,0,z,1,.72,.92,steel);box(x,.72,z,1.08,.12,.97,dark)
+ for(let a of [-1,1])box(x+a*.32,.02,z,.09,.84,.98,j===2?gold:mint)
+ box(x,.24,z+.48,.34,.17,.05,dark)
+ }
+ for(let j=0;j<5;j++){
+ box(4.48,.01,.15+j*.45,.63,.045,.11,gold)
+ box(-2.45,.01,.15+j*.45,.63,.045,.11,white)
+ }
+ let x=-1.2,z=.42
+ shadow(x,z,.56,.4)
+ for(let a of [-1,1]){box(x+a*.18,0,z,.29,.73,.4,dark);box(x+a*.43,.76,z,.22,.66,.4,gold)}
+ for(let a of [-1,1]){
+ box(x+a*.44,.69,z,.23,.18,.42,dark)
+ box(x+a*.19,0,z+.08,.32,.19,.54,steel)}
+ box(x,.61,z,.65,.87,.46,white);box(x,.9,z+.25,.37,.24,.08,steel)
+ box(x,1.49,z,.78,.73,.72,white);box(x,1.63,z+.31,.74,.4,.21,dark);box(x-.1,1.91,z+.43,.4,.045,.02,mint)
+ for(let a=0;a<s.lv;a++){box(3.9,a*.72,-1.25,1.1,.7,1.1,steel);box(3.9,a*.72+.28,-.68,.72,.11,.04,mint)}
+ if(!s.trip)rover(1.45,.5)
+ }else{
+ let [id,action,smog,type]=ev,prev=events[Math.max(0,j-1)]
+ let q=live?Math.min(1,(mode==='real'?s.trip.wait/1.2:(now-(s.trip.anim||0))/350)):playing?Math.max(0,1-(playing-now)/650):1
+ q=Math.min(1,Math.max(0,q));q=q*q*(3-2*q)
+ let px=X(prev[0])+(X(id)-X(prev[0]))*q,pz=Z(prev[0])+(Z(id)-Z(prev[0]))*q
+ for(let a=0;a<81;a++){
+ let x=(X(a)-px)*3,z=(Z(a)-pz)*3
+ if(x*sn+z*cs>5)continue
+ for(let u of [-.75,.75])for(let v of [-.75,.75])face([[x+u-.74,0,z+v-.74],[x+u+.74,0,z+v-.74],[x+u+.74,0,z+v+.74],[x+u-.74,0,z+v+.74]],a===id&&smog<20?'#447b70':['#704954','#684654','#815658'][a%3],.27)
+ if(a===base){box(x,0,z-1,2,1.2,.82,steel);box(x,1.2,z-1,2.2,.13,.9,mint)}
+ else{
+ let h=.35+(a*37%11)/5
+ box(x-1.12,0,z-1.09,.46,h,.44,dark);box(x-1.12,h,z-1.09,.46,.09,.44,gold)
+ if(a%3===0)box(x-.86,0,z-1,.4,h*.55,.38,steel)
+ if(a%4===0)for(let b of [-1,1])box(x+b*.87,0,z+.95,.35,.12+(a%7)*.04,.49,'#443440')
+ if(a%6===1){box(x-1.11,h,z-1.07,.12,.93,.12,steel);box(x-1.11,h+.98,z-1.07,1.06,.08,.24,steel)}
+ if(a===id&&type){
+ box(x+1,0,z+.47,.62,.56,.62,[dark,gold,'#94df72','#66caff'][type])
+ box(x+1,.56,z+.47,.67,.07,.67,steel)
+ box(x+1,.63,z+.47,.12,.025,.65,white)
+ }
+ }}
+ rover(0,0)
+ }
+ f.sort((a,b)=>b[0]-a[0])
+ for(let [d,points,col] of f){c.beginPath();for(let [x,y] of points)c.lineTo(x,y);c.closePath();c.fillStyle=col;c.fill();c.strokeStyle='#12192836';c.stroke()}
+ if(field){
+ rect(0,0,W,H,'rgba(242,134,71,'+ev[2]/500+')')
+ for(let n=0;n<ev[2];n++)rect((n*381+sec*46)%960,(n*197+sec*11)%492,3,2,'#ffdbaf88')
+ }
+ if(field&&ev[1]===8)for(let n=0;n<32;n++){let ang=n/16*Math.PI;let [x,y]=proj([Math.sin(ang)*1.2,(sec+n*.07)%1.2,Math.cos(ang)*1.2]);rect(x,y,4,9,'#7efedc')}
+ let grad=c.createLinearGradient(0,380,0,H);grad.addColorStop(0,'#07121900');grad.addColorStop(1,'#071219eb');rect(0,380,W,112,grad)
+ c.fillStyle='#ecfbfc';c.font='bold 23px monospace'
+ c.fillText(field?(live?'● LIVE':'▶ REC '+(j+1)+'/'+events.length)+'   X'+X(ev[0])+' Z'+Z(ev[0])+'   PM '+ev[2]+'   '+['出発','北進','東進','南進','西進','部品回収','食料回収','水回収','浄化'][ev[1]]:s.trip?'DOCK 01   /   探索中・映像未接続':'SHELTER  04    /    '+['','居住区','工房','通信棟','気密格納庫'][s.lv],26,461)
+}
+
+let rotate=0
+const note=v=>$('msg').textContent=v,elem=(tag,v)=>{let el=document.createElement(tag);el.textContent=v;return el}
+const dims=(k,rot=s.board[k]?.[2])=>rot?[mods[k][2],mods[k][1]]:mods[k].slice(1,3)
+function wiring(){
+ let result=[]
+ for(let [k,[r,c,rot]] of Object.entries(s.board)){
+ let [name,w,h,,,info]=mods[k]
+ let pins=info.split(' / ').map((v,j)=>{
+ let a=Math.floor(j/w),b=j%w
+ return v.includes('自動')?v:'('+(r+(rot?b:a))+','+(c+(rot?a:b))+') '+v
+ })
+ result.push(name+'　'+pins.join('　'))
+ }
+ return result.join('\n')+'\n移動 1北 2東 3南 4西。部品回収・食料採取・給水・帰還・浄化は1を書き込み。航法計・分析計・在庫・汚染度は読み取り。資源種は0空 1部品 2食料 3水。'
+}
+function buy(cost,fn){
+ if(s.trip)return note('帰還後に改造できます')
+ if(s.parts<cost)return note('部品があと'+(cost-s.parts)+'個必要です')
+ s.parts-=cost;fn();update();persist()
+}
+function place(r,c){
+ if(s.trip)return
+ let k=selected,[name,,,cost,lv]=mods[k],[w,h]=dims(k,rotate)
+ if(s.lv<lv)return note('シェルター Lv.'+lv+' が必要です')
+ if(c+w-1>s.size||r+h-1>s.size)return note('基板の外にはみ出します')
+ for(let a=r;a<r+h;a++)for(let b=c;b<c+w;b++){
+ let other=pin(a,b)[0];if(other&&other!==k)return note('他のモジュールと重なります')}
+ buy(s.owned[k]?0:cost,()=>{s.owned[k]=1;s.board[k]=[r,c,rotate];note(name+'を設置。コードのピン番号を確認してください')})
+}
+function board(){
+ let n=s.size,l=s.lv
+ $('lab').textContent='シェルター Lv.'+l
+ $('labtxt').textContent=['','次は工房。浄化器・電池・基板拡張を解禁。','次は通信棟。映像送信機と最大基板を解禁。','次は気密格納庫。耐蝕シールを解禁。','全設備が稼働中。'][l]
+ $('upgrade').textContent=l===4?'最大レベル':'増築 ◆'+l*3
+ $('upgrade').disabled=l===4||!!s.trip
+ $('dimensions').textContent='アドボード　'+n+' × '+n
+ $('expand').textContent=n===8?'最大サイズ':'拡張 ◆'+n+' / Lv.'+n/2
+ $('expand').disabled=n===8||s.lv<n/2||!!s.trip
+ let b=$('board');b.style.gridTemplateColumns='18px repeat('+n+',1fr)';b.replaceChildren()
+ for(let r=0;r<=n;r++)for(let c=0;c<=n;c++){
+ if(!r||!c){b.append(elem('i',r||c||''));continue}
+ let [k,p]=pin(r,c),el=elem('button',k?mods[k][5].split(' / ')[p]?.replace('（自動）','').slice(0,3)||'▪':'＋')
+ if(k){el.style.background=mods[k][6];el.style.color='#101e26';if(k===selected)el.style.outline='2px solid white'}
+ el.title=r+','+c+' '+(mods[k]?.[0]||'空き');el.onclick=()=>place(r,c);el.disabled=!!s.trip;b.append(el)
+ }
+ $('shop').replaceChildren()
+ for(let [k,[name,w,h,cost,lv,info,col]] of Object.entries(mods)){
+ let el=elem('button',name+' '+w+'×'+h)
+ el.append(elem('small',has(k)?'設置済み':s.owned[k]?'保管中':'◆'+cost+'　基地 Lv.'+lv))
+ el.style.borderColor=col;if(k===selected)el.className='on'
+ el.onclick=()=>{selected=k;rotate=s.board[k]?.[2]||0;board()};$('shop').append(el)
+ }
+ $('placement').textContent=mods[selected][0]+' '+dims(selected,rotate).join('×')+' ／ '+mods[selected][5]+'。設置先の左上を押してください。'
+ $('remove').disabled=!has(selected)||!!s.trip||selected==='drive'
+ $('wiring').style.whiteSpace='pre-line';$('wiring').textContent=wiring()
+}
+$('turn').onclick=()=>{rotate=1-rotate;board()}
+$('remove').onclick=()=>buy(0,()=>{delete s.board[selected];note('保管しました')})
+$('upgrade').onclick=()=>buy(s.lv*3,()=>{s.lv++;note('シェルター増築完了')})
+$('expand').onclick=()=>buy(s.size,()=>{s.size+=2;note('基板を拡張しました')})
+function atlas(){
+ let b=$('map');b.replaceChildren()
+ for(let i=0;i<81;i++){
+ let known=s.seen.includes(i),btn=elem('button',i===base?'⌂':known?['–','◆','✚','●'][resource(i)]:'·')
+ btn.title='X'+X(i)+' Z'+Z(i);btn.style.background=known?(s.clean[i]>s.time?'#276356':'#364a5a'):'#101821'
+ if(known)btn.style.color=['#cedfe8','#ffc477','#9fea92','#71cbff'][resource(i)]
+ if(i===inspect)btn.style.borderColor='#ffbd6c'
+ btn.onclick=()=>{inspect=i;atlas()};b.append(btn)
+ }
+ let i=inspect
+ $('place').textContent='X '+X(i)+'　Z '+Z(i)
+ $('detail').textContent=!s.seen.includes(i)?'未測量 ／ 汚染予測 '+gas(i):i===base?'シェルター':names[resource(i)]+' ／ 汚染 '+gas(i)+(resource(i)?'':' ／ 再生まで '+Math.ceil(s.taken[i]-s.time)+'秒')
+ $('count').textContent=s.seen.length+' / 81'
+ $('hint').textContent=s.seen.length===81?'全域測量完了。あなたと相棒がこの星の地図を完成させた。':!s.runs?'最初の任務　初期コードで東の部品を回収':!has('air')?'工房を増築し、浄化器を設置しよう。':!has('seal')?'外周に備え、気密格納庫と耐蝕シールを用意しよう。':'外周は移動後に浄化器へ1を書き込んで測量。'
+}
+const pad=n=>String(n).padStart(2,'0')
+function hud(){
+ const t=s.trip,v=Math.floor(s.time),real=mode==='real'
+ $('clock').textContent=(real?'REAL':'SIM')+'　'+pad(Math.floor(v/3600))+':'+pad(Math.floor(v/60)%60)+':'+pad(v%60)
+ $('badge').textContent=t?(paused?'停止中':'探索中'):'待機中'
+ $('mission').textContent=s.seen.length===81?'MISSION COMPLETE　全域測量達成':t?'実行 '+t.n+' 命令 ／ 最長あと '+Math.ceil(t.e*6-t.wait)+' 秒':'目標　全81区画を測量する'
+ $('progress').value=s.seen.length
+ $('power').textContent=(!s.food||!s.water?'補給不足：次の出撃 −15　':'')+'次の食料消費 '+(900-v%900)+'秒 ／ 水 '+(600-v%600)+'秒'
+ $('status').innerHTML=[['探索度',Math.floor(s.seen.length*1000/81)/10+'%'],['部品',s.parts],['食料',s.food],['水',s.water],['電池',t?t.e:cap()]].map(([a,b])=>'<div><small>'+a+'</small><strong>'+b+'</strong></div>').join('')
+ $('seek').value=Math.max(0,frame);$('replay').textContent=playing?'停止':'録画再生'
+}
+function lengthInfo(){let n=bytes(JSON.stringify(s.code))-2;$('lengthInfo').textContent=n+' / 5500 B（保存形式）'+(n>5500?'　超過中は端末保存のみ':'')}
+function update(){
+ lengthInfo()
+ let t=!!s.trip,real=mode==='real'
+ hud();atlas()
+ $('log').replaceChildren(...s.log.map(v=>elem('p',v)))
+ $('launch').disabled=t;$('recall').disabled=!t
+ for(let id of ['pause','speed','wait'])$(id).hidden=real
+ $('pause').disabled=!t;$('pause').textContent=paused?'再開':'一時停止';$('wait').disabled=t
+ for(let id of ['src','example','clear'])$(id).disabled=t
+ $('replay').disabled=$('seek').disabled=t||!s.film
+ $('seek').max=(s.film?.length||1)-1
+ $('ports').style.whiteSpace='pre-line';$('ports').textContent=wiring()
+ if(page==='work')board()
+}
+function tab(k){
+ page=k
+ for(let el of document.querySelectorAll('[data-tab]')){let v=el.dataset.tab;$(v).hidden=v!==k;el.classList.toggle('on',v===k)}
+ if(k==='work')board()
+}
+for(let el of document.querySelectorAll('[data-tab]'))el.onclick=()=>tab(el.dataset.tab)
+$('launch').onclick=launch
+$('recall').onclick=()=>{sync();if(s.trip)finish('呼び戻し');update();persist()}
+$('pause').onclick=()=>{paused=!paused;update()}
+$('wait').onclick=()=>{advance(300);update();persist()}
+$('seek').oninput=()=>{playing=0;frame=+$('seek').value;hud()}
+$('home').onclick=()=>{playing=0;frame=-1;hud()}
+$('replay').onclick=()=>{if(playing)playing=0;else{if(frame<0||frame>=s.film.length-1)frame=0;playing=performance.now()+700}hud()}
+$('check').onclick=()=>{
+ let el=$('listing');el.hidden=false
+ try{el.textContent=compile(s.code).map((o,i)=>pad(i)+'  '+o.s).join('\n');note('構文チェック完了')}catch(e){el.textContent=e.message;note(e.message)}
+}
+let debounce
+$('src').oninput=()=>{s.code=$('src').value;lengthInfo();$('listing').hidden=true;dirty=true;clearTimeout(debounce);debounce=setTimeout(()=>persist(),1100)}
+for(let k of ['example','clear'])$(k).onclick=()=>{if(!s.code||confirm('編集中のコードを置き換えますか？')){$('src').value=k==='clear'?'':sample;$('src').oninput()}}
+
+let pending=null,epoch=0,opening=false,last=performance.now(),lastHud=0,acc=0,conflict=false
+const bytes=v=>new TextEncoder().encode(v).length
+function local(data,unsent){
+ try{localStorage.setItem(localKey,JSON.stringify({data,rev,unsent}));return true}catch{return false}
+}
+function snapshot(){
+ for(let k of ['taken','clean'])for(let i in s[k])if(s[k][i]<=s.time)delete s[k][i]
+ return JSON.stringify(s)
+}
+async function persist(){
+ if(!s||opening)return
+ let before=s.trip;sync();if(before&&!s.trip)update();dirty=true
+ if(pending)return pending
+ let id=epoch
+ pending=(async()=>{
+ do{
+ dirty=false
+ let data=snapshot()
+ if(bytes(data)>16384||bytes(JSON.stringify(s.code))>5502){$('save').textContent=local(data,true)?'端末のみ・容量超過':'保存不可';return}
+ if(conflict){$('save').textContent='他端末と競合・再読込してください';return}
+ let ok=local(data,true)
+ if(!db){$('save').textContent=ok?'端末保存':'保存不可';return}
+ $('save').textContent='保存中…'
+ try{
+ rev=await db.write(rev,data)
+ if(id!==epoch)return
+ if(!dirty)local(data,false);$('save').textContent='クラウド保存済み'
+ }catch(e){
+ if(e.status===409||e.status==='changed')conflict=true
+ $('save').textContent=conflict?'保存競合・再読込してください':ok?'端末保存・再送待ち':'保存失敗';return
+ }
+ }while(dirty&&id===epoch)
+ })()
+ try{await pending}finally{pending=null}
+}
+async function start(m){
+ if(opening)return
+ opening=true;clearTimeout(debounce)
+ $('notice').textContent='データを読み込んでいます…'
+ if(pending)await pending
+ epoch++;let name='frontier-ash-v1-'+m,id='',remote=null
+ db=null;rev='0';conflict=false
+ try{id=await PicoSave.identify();if(id){let api=PicoSave.game(name,id);remote=await api.read();rev=remote.rev;db=api}}catch{try{id=PicoSave.current()||''}catch{}}
+ localKey=name+'-'+(id||'guest')
+ let cache
+ try{cache=JSON.parse(localStorage.getItem(localKey))}catch{}
+ if(!remote&&id&&!cache){
+ $('notice').textContent='クラウドを読み込めません。既存データ保護のため、再度モードを選んでください。';opening=false;return}
+ let data=remote?.data
+ if(cache&&(!remote||(cache.unsent&&cache.rev===rev)))data=cache.data
+ try{
+ s=data?JSON.parse(data):fresh()
+ if(s.trip)ops=compile(s.code)
+ }catch{opening=false;s=null;$('notice').textContent='読込エラー。保存内容は変更していません。';return}
+ mode=m;frame=-1;playing=0;paused=false;inspect=base;selected='cam';rotate=0;acc=0
+ $('save').textContent=remote?'クラウド接続済み':'端末保存モード'
+ $('mode').textContent=m==='real'?'実時間 ⇄':'ゲーム時間 ⇄'
+ $('src').value=s.code;$('listing').hidden=true
+ note(s.trip?'探索を再開しました':'');sync();tab('code');update()
+ $('game').hidden=false;$('choose').close();last=performance.now();opening=false;dirty=false
+ if(!data||cache?.unsent||m==='real')persist()
+}
+$('continue').onclick=()=>$('win').close()
+$('choose').oncancel=e=>e.preventDefault()
+for(let el of document.querySelectorAll('[data-mode]'))el.onclick=()=>start(el.dataset.mode)
+$('mode').onclick=async()=>{
+ $('game').inert=true;$('mode').disabled=true;clearTimeout(debounce)
+ if(!conflict)await persist()
+ s=null;epoch++;$('game').hidden=true;$('game').inert=false;$('mode').disabled=false;$('notice').textContent='';$('choose').showModal()
+}
+$('reset').onclick=()=>{if(confirm('選択中の時間モードの進捗・コードを消去しますか？')){
+ s=fresh();frame=-1;playing=0;paused=false;$('src').value=s.code;$('listing').hidden=true;tab('code');note('初期化しました');update();persist()}}
+$('backup').onclick=()=>persist()
+function run(){
+ let now=performance.now(),elapsed=Math.min(1000,now-last);last=now
+ if(!s||opening)return
+ let trip=s.trip,n=trip?.n
+ if(mode==='real')sync()
+ else if(trip&&!paused&&!document.hidden){
+ acc+=elapsed*+$('speed').value
+ while(acc>=600&&s.trip){advance(6);tick();acc-=600;dirty=true}
+ }else acc=0
+ if(trip&&!s.trip){update();persist()}
+ else if(now-lastHud>500||n!==s.trip?.n){
+ hud();lastHud=now
+ if(Math.floor(s.time)%5===0&&mode==='real')atlas()
+ }
+}
+setInterval(run,65)
+setInterval(()=>{if(s&&dirty&&!pending)persist()},12000)
+function stash(){if(s&&!opening&&!conflict){sync();local(snapshot(),true)}}
+window.addEventListener('pagehide',stash)
+document.addEventListener('visibilitychange',()=>{last=performance.now();if(document.hidden){stash();if(s&&dirty)persist()}else run()})
+$('choose').showModal();requestAnimationFrame(render)
 </script></html>

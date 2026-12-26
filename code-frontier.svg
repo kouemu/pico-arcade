@@ -1,11 +1,13 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 360">
-<defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="#101438"/><stop offset=".55" stop-color="#844677"/><stop offset=".82" stop-color="#fc9669"/></linearGradient><pattern id="star" width="137" height="79" patternUnits="userSpaceOnUse"><path stroke="#ffe8d7" d="M23 12h2m51 42h1m46-19h3m-2-2v4"/></pattern></defs>
-<path fill="url(#sky)" d="M0 0H720V360H0z"/><path fill="url(#star)" d="M0 0H720V208H0z"/>
-<circle fill="#ffbf82" cx="538" cy="130" r="89"/><path fill="#fa8668" d="M455 158H621L616 169H460 M467 180H609L595 197H481"/>
-<path fill="#633f70" d="M0 137L92 224L207 147L315 228L365 198L399 214L461 167L554 226L720 107V360H0"/>
-<path fill="#302854" d="M0 193L139 248L280 218L384 255L596 203L720 241V360H0"/>
-<path fill="#141932" d="M0 267L184 254L390 274L720 252V360H0"/>
-<path stroke="#514269" d="M0 300H720M0 340H720M200 260L35 360M310 265L260 360M430 265L490 360M540 265L706 360"/>
-<g transform="translate(525 225) rotate(-8)" stroke="#131931" stroke-width="8"><path fill="#202441" d="M-51 30h102v34H-51zM0-40v-39"/><circle cy="-80" r="10" fill="#57ffe1"/><rect x="-64" y="-49" width="128" height="91" rx="22" fill="#ffad51"/><rect x="-50" y="-35" width="100" height="49" rx="16" fill="#111835"/><path stroke="#68ffe6" stroke-width="13" d="M-19-21v21M19-21v21"/></g>
-<path fill="#50e4df" d="M84 308L55 252L75 260L95 293L100 215L124 243L112 311L147 264L166 261L145 309Z"/>
-<text x="54" y="108" font-family="monospace" font-weight="bold" font-size="74" fill="#66ffde">CODE<tspan x="54" dy="73" fill="white">FRONTIER</tspan></text></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 400"><defs><linearGradient id="s" x2="0" y2="1"><stop stop-color="#122535"/><stop offset=".55" stop-color="#af655e"/><stop offset="1" stop-color="#ffb767"/></linearGradient><pattern id="dust" width="109" height="81" patternUnits="userSpaceOnUse"><path stroke="#ffdfb7" stroke-width="2" d="M7 37h2m77 23h3M55 3h1"/></pattern></defs>
+<path fill="url(#s)" d="M0 0H800V400H0z"/><circle fill="#ffd395" cx="571" cy="156" r="105"/><path fill="url(#dust)" d="M0 0H800V400H0z"/>
+<path fill="#995354" d="M0 157L182 254L347 171L496 240L640 167L701 198L800 123V400H0"/>
+<path fill="#593e50" d="M0 283V173H46V211H102V177H135V268L315 232L483 290L800 219V400H0"/>
+<path fill="#202937" d="M0 290L800 262V400H0zM708 293V105H725V301M666 279V142H761V150H666"/>
+<path stroke="#425166" stroke-width="2" d="M0 325H800M0 373H800M319 284L76 400M436 279L303 400M496 278L625 400"/>
+<g transform="translate(558 239) rotate(-8)" stroke="#162334" stroke-width="8" stroke-linejoin="round">
+<path fill="#374051" d="M-90 36H71L119 70L96 108H-89Z"/><path fill="#ff9e44" d="M-104 18L19 9L96 35V80H-104Z"/>
+<path fill="#546778" d="M-114 51H-74V110H-114ZM24 51H66V110H24ZM76 43H112V96H76Z"/>
+<path d="M-22 -39V16M44 -41V-108"/><circle cx="44" cy="-109" r="9" fill="#72ffdb"/>
+<path fill="#dbe4dc" d="M-89 -69L20 -77L69 -53V-1L-66 2L-89 -11Z"/>
+<rect x="-91" y="-61" width="116" height="59" rx="14" fill="#142330"/><path stroke="#76ffda" stroke-width="14" d="M-60 -46V-21M-9 -46V-21"/></g>
+<g font-family="monospace" font-weight="bold"><text x="56" y="112" font-size="76" fill="#80f5d0">CODE</text><text x="50" y="191" font-size="79" fill="#fff7df">FRONTIER</text><text x="57" y="242" font-size="22" fill="#ffdcad" letter-spacing="6">ASH PLANET / 04</text></g></svg>

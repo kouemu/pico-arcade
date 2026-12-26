@@ -1,5 +1,5 @@
 const games = [
-  {id:"code-frontier",title:"CODE FRONTIER",genre:"プログラミング開拓",mobile:true,svg:true,color:"#65efd0",desc:"コードで探査機を操り、鉱石を精錬。自作の帰還回路でロケットを打ち上げよう。"},
+  {id:"code-frontier",title:"CODE FRONTIER｜灰の惑星",genre:"3D・プログラミング",mobile:true,svg:true,color:"#85f2d1",desc:"回路を組んでロボットを汚染地帯へ送り出そう。食料と水を確保し、全81区画の測量に挑む。"},
   {id:"phrase-lab",title:"PHRASE LAB",genre:"音楽パズル",mobile:true,color:"#75f6cc",desc:"4小節ごとに音を選び、7パートの楽曲をプロデュース。全6段階のBPMに挑戦。"},
   {id:"frost-run",title:"FROST RUN",genre:"氷上パズル",mobile:true,svg:true,color:"#ffad68",desc:"キツネを滑らせ、3つの結晶を集めて出口へ。全12面、最後の3面はたった1手の余裕。"},
   {id:"beat-bastion",title:"BEAT BASTION",genre:"音楽タワーディフェンス",mobile:true,svg:true,color:"#56faff",desc:"楽器を配置してビートを刻み、迫るノイズを迎撃！拍に合わせた全体攻撃で全12ウェーブを守り抜こう。"},
