@@ -533,8 +533,13 @@ async function start(m){
  localKey=name+'-'+(id||'guest')
  let cache
  try{cache=JSON.parse(localStorage.getItem(localKey))}catch{}
- if(!remote&&id&&!cache){
- $('notice').textContent='クラウドを読み込めません。既存データ保護のため、再度モードを選んでください。';opening=false;return}
+ const offlineKey=name+'-device'
+ if(!remote&&!cache){
+ localKey=offlineKey
+ try{cache=JSON.parse(localStorage.getItem(localKey))}catch{}
+ }else if(remote&&!remote.data&&!cache){
+ try{let offline=JSON.parse(localStorage.getItem(offlineKey));if(offline?.data&&confirm('この端末のオフライン記録を空のクラウド枠に引き継ぎますか？'))cache={data:offline.data,rev,unsent:true}}catch{}
+ }
  let data=remote?.data
  if(cache&&(!remote||(cache.unsent&&cache.rev===rev)))data=cache.data
  try{
@@ -545,7 +550,7 @@ async function start(m){
  $('save').textContent=remote?'クラウド接続済み':'端末保存モード'
  $('mode').textContent=m==='real'?'実時間 ⇄':'ゲーム時間 ⇄'
  $('src').value=s.code;$('listing').hidden=true
- note(s.trip?'探索を再開しました':'');sync();tab('code');update()
+ note(!remote?'サーバー未接続。進捗はこの端末に保存します。':s.trip?'探索を再開しました':'');sync();tab('code');update()
  $('game').hidden=false;$('choose').close();last=performance.now();opening=false;dirty=false
  if(!data||cache?.unsent||m==='real')persist()
 }
